@@ -39,7 +39,7 @@ Embeddium 由于启动时 `VertexConsumerMixin` target mismatch 暂不加入；�
 
 - `gtoecore`、`gtoenuclear`、`gtoemining`、`multiblock-acceptance`；
 - Create、AE2、MineColonies、Millénaire、MCA Reborn 等额外玩法；
-- Alpha 尚未包含居民物流桥；GTM 真实机器加工按原生机制运行。
+- 当前 M2 开发基底尚未实现居民物流桥；GTM 真实机器加工按原生机制运行。随着垂直切片完成，Alpha profile 扩展必须继续逐项锁定/验证，而不是将此处解释为最终 Alpha 不含这些玩法。
 
 ## 3. 文件如何组装
 

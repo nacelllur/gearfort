@@ -510,3 +510,211 @@ S2C snapshot 只发送需要显示的 DTO：resident summary、zone bounds、job
 - 不包含二进制 mod jar/玩家存档/密钥/运行环境；
 - 代码格式通过 `git diff --check`；
 - 更新该系统文档与路线图成熟度，不把编译通过说成已可玩。
+
+## 18. GTM 科技、生产结构与社会立法共同演进
+
+Gearfort 的科技阶段不能只是一串电压解锁。每个阶段都应改变**谁做工作、工作在哪里发生、资源如何流动、社会规则如何保护/限制生产**。但游戏法规不能伪造/替代 GTM 的配方、电力与真实机器结果。
+
+### 阶段演进模型
+
+| 阶段 | 生产结构演化 | 居民/社会角色变化 | 可出现的立法议题（候选） |
+|---|---|---|---|
+| Steam 开拓 | 家庭/手工工坊、锅炉、蒸汽单机；居民跨仓搬料，Dock 是主要边界 | 矿工、搬运、工匠、炉工；工会/记账员开始出现 | 工时与轮班、工伤照护、公共仓库/私产、工匠行会、粮食储备 |
+| LV | GTM Covers/管道开始自动供料，局部生产单元；居民服务 I/O Dock | 物流岗位减少/转向维护、采矿和建筑；机械师/线路技师出现 | 机器所有权、自动化岗位转训、停机安全、管线/厂房访问权限 |
+| MV–HV | 多机器产线、过滤/精确供料、集中仓储；物流网络与生产区分化 | 订单经理、维护组、品质检验、专职安保；工作详细分组 | 自动化收益分配、危险工种补偿、环境/噪声/火灾规范、工艺知识/专利 |
+| EV–IV | 多方块与连续流程、化学/热/高压风险；跨区物流与研究协作 | 工程师、研究者、医护、法规/审计岗位；出现专业组织与职业迁移 | 压力容器/高危流体许可、排放处理、研究伦理、战争工业动员规则 |
+| LuV–UV | 高密度自动化、精密与并行产线；人工物流只保留 Dock/例外处理 | 居民从搬运转向规划、维护、科研、教育、文化与治理 | 自动化社会保障、劳动参与/休闲权、能源/资源配额、研究成果公有/私有 |
+| UHV / 后期 | 超大型真实 GTM 工厂仍由 GTM ticking；Gearfort 管辖区级生产目标、物流瓶颈与文明治理 | 管理者只处理异常、战略物流、研究/外交/危机；居民群体工作可分层模拟 | 跨据点协调、资源/污染/军事总量预算、自治权限、文明级紧急法令 |
+
+阶段表是系统内容框架，不是机械硬门槛清单。真实科技进度应由玩家实际建造/使用 GTM 机器、产线与能源设施证明。Gearfort 读取 GTM registry/机器能力/实际状态；不另造“假 GTM 升级”。法律可以要求许可、预算或人员配置，但不能把不存在的配方/机器假装解锁。
+
+### 法律与政策数据模型
+
+法律作为有版本、有提出者、有范围、有生效时间的据点/文明策略，不是散落在 UI 的布尔开关：
+
+```text
+LawRecord
+  lawId, version, scope (FORTRESS / REGION / CIVILIZATION)
+  status (PROPOSED / DEBATING / RATIFIED / SUSPENDED / REPEALED)
+  proposerRefs, sponsors, effectiveAt, expiry/renewalRule
+  affectedLaborTags, zones, productionCellTags, tradeCategories
+  policyEffects (permissions, quotas, schedules, required safety jobs, tax/benefit)
+  exceptions, appealRule, evidenceEventIds, revision
+```
+
+- **议题出现**：GTM tech milestone、事故、居民需求/冲突、人口/自动化比例、组织 petition、贸易/战争事件触发提案；触发本身要写 Chronicle。
+- **玩家治理**：玩家查看影响预览、辩论/征询相关居民/公会/组织、表决/批准；法律生效可以有过渡期和准备任务。
+- **执行**：law policy 进入统一 WorkPolicy/AccessPolicy/WorkOrder planner；如要求防护罩、备件、医护/训练，则生成实际 job，不直接给数值加成。
+- **冲突**：法律冲突用优先级、范围和生效时间解决；任何 job blocked reason 要能指出违反哪条 law、可用豁免或申诉路径。
+- **后果**：合规/违规事件、支持/反对情绪、生产效率/安全变化有真实来源事件，不做每 tick 随机扣声望。
+- **多玩家**：只有 governance permission 能提出/批准/暂停/废除；命令 revision stale 时拒绝并显示当前法规版本。
+
+立法是 GTO 时代与 DF 社会玩法的连接层：每当自动化替代一种劳动，不是简单删除岗位，而是产生培训、工会、收益分配、安全与身份变化的治理决策。
+
+### 生产组织结构
+
+统一使用 `ProductionCell`、真实 GTM machine refs、Input/Output Dock、`WorkOrder` 和 `LawPolicy`：
+
+```text
+家庭/手工站点
+ → Steam 机器工坊（居民直供或 Dock）
+ → LV 单元（玩家接 Conveyor/Item Pipe，居民只服务 Dock）
+ → 中高压多工位网络（GTM RecipeLogic + GTM Pipe/Cover）
+ → 自动化生产园区（区域订单 + 异常队列 + 审计/法规政策）
+```
+
+- `ProductionCell` 描述世界中的实体，不复制机器或管线内容。
+- `ProductionDistrict` 是多个 ProductionCell/Stockpile/transport endpoint 的组织关系，可有预算、负责人和法规范围；不是一台虚拟合成器。
+- Gearfort WorkOrder 可引用 GTM recipe ID、真实机器类型/位置、目标库存和限制；机器缺电/配方不匹配/输出满来自真实 GTM adapter。
+- 居民物流只发生在真实容器/居民背包/Dock；管道货物由 GTM 自己转移，Gearfort 只观察入口/出口和机器变化。
+- 工业副产品、废料和资源保留量作为真实 ItemStack/FluidStack 的 policy，不由抽象产线悄悄删掉。
+
+## 19. 后期模拟降阶（Detail → District）
+
+后期“简化模拟”是对 AI 决策、UI 呈现、事件频率和远距居民社会更新降阶，不是生成假物品或假 GTM 产物。用户已定居民必须对应稳定持久实体、真实机器加工；因此降阶必须保留每个 Resident UUID/Profile 和每台 Machine world reference。
+
+### 三种运行精度
+
+| 精度 | 使用场景 | 居民/工作 | 生产/物品 | 物化规则 |
+|---|---|---|---|---|
+| **Detail** | 玩家所在已加载区域/近距离交互 | MC 实体导航、完整 job 状态机、实时 needs/危险 | 真实掉落/容器/GT machines ticking；逐次 transfer saga | 当前常规默认 |
+| **Settlement** | 已加载据点但玩家远离的非交互区域 | 实体可仍存在；降低规划频率，按工作组批量选候选；重要事件/危险仍精确 | 真实 GTM/MC 继续按各自 tick；Gearfort 低频观察 endpoint，不虚拟加工 | 进入区块/成为交互目标时恢复 Detail，并刷新观察索引 |
+| **District Summary** | 后期地图总览/世界生成阶段/明确退休要塞 | 只压缩 UI 与统计，居民档案逐人保留；离线行动若未获用户明确规则则暂停 | 绝不计入真实 GTM 产出；存货只从已观察的真实 endpoint 汇总并标 stale | 玩家打开/加载该区后展开每个实体/endpoint 并 reconcile |
+
+### 约束
+
+1. 未加载区块中的真实 GTM 机器按 Minecraft/GTM 原规则停 tick；Gearfort 不补算停机期间产量。
+2. 未加载居民不执行需要实际导航/方块操作的工作；若未来增加抽象生活/外交/人口变化，必须是单独的 world-level event simulator，不能完成真实 Block/Inventory/GTM Job。
+3. District Summary 可用 `ResidentGroupSnapshot`（职业/技能分布/需求分位/任务队列统计）作 UI 聚合，但每名居民的 UUID、关系和记忆仍可单独查询。
+4. 汇总数据存 `sourceRevision + observedAt + confidence`；不允许把过期库存呈现为精确实时数。
+5. Detail 恢复先 reconcile：entity alive/position、chunk loaded、job owner/reservation、容器 ItemStack、机器 RecipeLogic；无法证明的 transfer 进入冻结恢复。
+6. 后期性能优化优先降低决策频率/批量规划、索引 dirty 更新、记录压缩与 UI aggregation；不优先减少可玩居民身份或改写 GTM 物理。
+
+### 退休据点模式
+
+退休/废弃允许设定居民迁出、建筑留存与历史继续，但实时 GTM 生产只在 Minecraft 世界实际 ticking 时发生。若玩家选择彻底废弃且区域卸载，生产停止；重返时按真实方块/库存/机器状态恢复，不做离线收益补发。
+
+## 20. UI 信息架构与交互评审门
+
+UI 是系统可玩的前置条件。每个领域切片必须有最小可读 UI/反馈，不能先堆数据系统最后再补大面板。所有 UI 显示服务端真相、状态新鲜度与失败原因。
+
+### 顶层界面结构
+
+1. **World View（第一人称/正常视角）**：观察/操作真实 MC 世界、机器、居民、I/O Dock；轻量 HUD 显示当前选中对象、任务状态、保护模式。
+2. **Mayor View（RTS）**：地图/楼层、区域、居民工作分配、Job/WorkOrder、Stockpile、ProductionCell、Alert/Policy 的总览和批量编辑。
+3. **Inspector（上下文检查器）**：右侧/浮动面板展示选中居民、Job、容器、房间、GTM machine 或法律的详情/原因/操作。
+4. **Chronicle / Reports**：事件时间线、人物/地点/作品关系图、事故/法律/生产审计。
+5. **Governance/Council**：法律提案、影响预览、意见/组织立场、表决、生效与申诉。
+
+这些是信息架构，不要求所有面板同时铺满屏幕。任何主页面必须能关闭/返回且不丢未提交编辑。
+
+### 核心交互循环
+
+```text
+观察（地图/世界）
+ → 选择实体/范围
+ → 右侧 Inspector 显示事实/新鲜度/可执行动作
+ → 操作进入 Preview（范围、玩家权限、资源花费、受影响任务）
+ → Confirm/Cancel
+ → 服务端校验 revision/权限/现实状态
+ → 回传成功或结构化拒绝原因
+ → UI 更新状态/事件链接/undo（仅适用操作）
+```
+
+### 关键设计规则
+
+- **地图直显真实场景**：按当前楼层渲染 MC 实景；overlay 叠加选区、工作、禁区、危险、管道/生产单元边界。颜色不作为唯一编码，配形状/图标/文字。
+- **永远可见“为什么”**：Resident、Job、WorkOrder、ProductionCell 至少显示 state、reason、目标、owner、lastObserved/updated time、下一可行操作。
+- **摘要先行、细节可展开**：先显示“7 个工作中/3 个等料/1 个 stale”，点击进入条目；不得把 83 系统全堆进一个巨型屏。
+- **编辑与执行分离**：选中/绘制只改变本地 preview；会破坏世界、转物品、改变法律/权限的操作必须 server confirm。
+- **批量操作有影响预览**：框选范围、工作组调整、警报切换、法律批准显示受影响实体/订单/库存/区域，并给取消机会。
+- **可撤销边界明确**：Designation、filter、policy、assignment 可 Undo（带 revision）；真实采矿、GTM recipe 成品、贸易交割、医疗结果不可假 Undo，只能建立补偿/新事件。
+- **显示 stale 与冲突**：区块未加载、容器未观察、多人编辑版本冲突明确标记；禁止灰掉后仍让按钮执行旧数据。
+- **不使用只靠悬停的关键操作**：按钮有文本/图标/键盘焦点；中文和英文文本长度伸缩；缩放/窄屏可用。
+- **一键定位**：从公告/订单/居民状态跳到坐标、楼层和 Inspector；返回先保留上个选择/镜头。
+- **危险操作先解释后确认**：禁挖/摧毁/丢弃/处决/废弃/战争/法规批准说明范围、不可逆后果、所需权限。
+- **可访问性**：键鼠均可完成主流程；地图图层图例、色盲友好、UI scale、文本摘要、快捷键提示可配置。
+
+### UI 切片验收
+
+每个 Slice 的验收必须有以下证据：
+
+1. 新手能从页面发现下一步，不需要聊天命令/文档外知识。
+2. 关键状态能从服务端回读，显示数量/时间与 stale 状态。
+3. 成功和至少一种拒绝/阻塞路径都能解释原因并提供下一步。
+4. 多人 revision 冲突不会静默覆盖另一个玩家操作。
+5. 1280×720 与高 UI scale、中文长文本下主要按钮/信息不重叠。
+6. 截图检查可验证层级/视图；交互测试可验证选区、取消、确认与返回行为。
+
+### UI Review Gate（主会话把关）
+
+UI PR/MR 需提供：信息架构图/页面状态表、关键流程截图或录屏、正常/blocked/stale/permission-denied 四态、键鼠操作路径、服务端 DTO 与 revision 说明。没有这些证据，功能只算数据/后端切片，不可标记为玩家可玩。
+
+## 21. 后续系统实现切片的扩展规则
+
+- 每个 DF 系统新增前先标注 `GTM stage dependency`、`law dependency`、`UI surface`、`world truth owner`、`late-sim precision`。
+- 一轮只做一个玩家闭环，但接口要能被后续法律/Chronicle/生产结构复用。
+- 新法规不能直接绕过 GTM/MC 实物；必须落到 Job/Access/Order/Alert/Trade policy。
+- 新后期抽象必须声明哪些实体/endpoint 被聚合、何时暂停、恢复 reconcile 如何做、是否会影响实际产物。默认禁止离线生产收益。
+- 首版 Alpha 目标“完整循环”解释为：所有目标系统均在路线中并串成可玩循环，不代表每个大型系统同一提交实现；阶段切片上线后要始终可玩、可保存、可回滚。
+
+## 22. 遵循 83 项决策的协作者补充任务卡
+
+### CARD-16：单人全局暂停技术 spike
+
+- **目标**：证明 Forge 1.20.1 单人中能否冻结世界、实体、GTM 机器与 Gearfort scheduler；多人不得暂停。
+- **实现**：独立 test mod/harness，记录 server tick、Level tick、GT machine progress/energy/fluid、resident AI 在 pause on/off 的变化。
+- **禁止**：先写 RTS pause UI 并只暂停 Gearfort 数据；不得把测试结果推断为全局冻结。
+- **验收**：有 tick 证据；保存/多人连接/暂停解除期间不跳 tick、不重复生产；若物理不支持给出清楚替代设计建议。
+
+### CARD-17：完整世界生成 Domain Spec
+
+- **目标**：定义 seed/config/schema、宏观地形/文明/历史生成数据、站点与 Minecraft dimension/chunk 的映射契约。
+- **实现**：纯 Java deterministic worldgen model 与 JSON schema/fixture；暂不改 Minecraft ChunkGenerator。
+- **禁止**：直接覆盖/破坏玩家已有世界；不得让宏观生成重复生成 GTM 矿脉方块。
+- **验收**：同 seed/config determinism、不同 seed差异、schema migration、玩家 MC 物理世界 ownership 边界写清。
+
+### CARD-18：GTM 时代/生产/法律 milestone schema
+
+- **目标**：将科技里程碑、ProductionCell/ProductionDistrict、工作岗位变化与 LawRecord 连接。
+- **实现**：纯数据 schema、触发器/event 规则、影响 preview DTO；不要做 GUI。
+- **禁止**：自定义 GTM 电压/recipe unlock 或虚拟生产。
+- **验收**：Steam→LV automation milestone 可从真实机器/pipe evidence 触发提案；法规只改政策/订单/权限，不改 GTM RecipeLogic。
+
+### CARD-19：法规/立法状态机
+
+- **目标**：实现 proposal→debate/consult→ratified→effective→suspended/repealed 状态机、权限、适用范围、例外/申诉、影响预览。
+- **实现**：纯 Java + Chronicle event；policy adapter interface，先接一种可测试规则（例如资源 reserve 或危险工位访问）。
+- **禁止**：法规通过后直接产出物品、强制修改方块或静默给人口/声望加减。
+- **验收**：过期 revision/无权操作拒绝；冲突 law priority deterministic；每次生效/违规可追溯；至少一条 UI state fixture。
+
+### CARD-20：District Summary 聚合器
+
+- **目标**：对大量 Resident Profile/Job/endpoint 生成可查询的区级统计快照，不改变底层身份和世界事实。
+- **实现**：由 event/revision 更新 group snapshot；字段含 sourceRevision/observedAt/confidence/stale；支持展开回单体。
+- **禁止**：批量生成 Items、完成未执行 Job、离线推进 GTM 机器。
+- **验收**：聚合值可由底层 records 重算一致；stale 可观察；Detail 恢复 reconcile；Resident UUID 不丢失。
+
+### CARD-21：UI Shell/信息架构 prototype
+
+- **目标**：先打通 World View、Mayor View、Inspector、Chronicle、Governance 五个区域的导航/选中上下文/返回。
+- **实现**：只读 mock DTO 可先灰盒，但至少接真实 server snapshot 的一个示例。
+- **禁止**：把所有功能塞进一个页面；禁止 client 直接写 world/state。
+- **验收**：1280×720/高 UI scale/中文长文本；键鼠主要流程；选择→Inspector→Preview→Confirm/Cancel→结果/原因；截图与录屏随交付。
+
+### CARD-22：暂停菜单与暂停原因 UI（依赖 CARD-16）
+
+- **目标**：显示 paused state、谁暂停、单人/多人规则、解除后可能推进的系统。
+- **实现**：服务端 pause authority + S2C status；如果 CARD-16 证明物理无法冻结，不得交付声称“全暂停”。
+- **验收**：单人真实 tick freeze proof、多人拒绝/不可用 proof、解除后状态无重复。
+
+## 23. GTM/立法/模拟层 UI 交付合同
+
+任何涉及产业/社会治理的协作者交付应有四种截图/状态 fixture：
+
+1. **正常运行**：显示真实 machine/recipe/endpoint/订单数量与观察时间。
+2. **缺资源/停机**：显示 GTM adapter 的真实 cause、来源 endpoint、下一步。
+3. **法规/权限冲突**：指出具体 LawRecord、适用范围、豁免或申诉入口。
+4. **远距/stale/district summary**：显示 last observed、confidence、可展开单体，不冒充实时数量。
+
+玩家操作必须能被发现：主按钮用动词，Preview 显示范围/人员/库存影响；确认后 server 返回 success/refusal DTO。纯数据 API 合并不代表 UI slice 完成。

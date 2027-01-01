@@ -1,4 +1,4 @@
-# Gearfort 路线图（范围已收缩）
+# Gearfort 路线图（设计完整、按垂直切片推进）
 
 ## 已冻结的范围
 
@@ -7,6 +7,8 @@
 - 不引入 GTOE 内容、不新增 GT 机器/矿石/多方块内容；
 - Gearfort 管居民与物流，GTM 真实机器负责加工；
 - 独立自研模组（纯 Java sim + Forge 适配 + GTM 数据桥），不依赖 MineColonies/Millénaire/MCA 等运行时模组。
+- 长期目标包含 83 项 DF 深度玩法；逐项选择记录见 `docs/IMPLEMENTATION_DECISIONS.md`，实现契约和 AI 任务卡见 `docs/IMPLEMENTATION_BLUEPRINT.md`。
+- Alpha 目标是包含主要系统的完整可玩循环；通过多个稳定、可运行、可存读档的纵向切片累积实现，不把未完成系统当空 UI 占位。
 
 ## Slice 0：开发基底（当前）
 
@@ -16,45 +18,62 @@
 - 隔离开发包白名单组装、校验和 smoke 启动；
 - 纯 Java 冒烟测试和开发客户端 smoke。
 
-## Slice 1：居民与自主日程
+## Slice 1：领域骨架与坐标（下一切片）
 
-- 需求/心情/记忆/性格扩展；
-- 逐时或逐日自主行为机：吃、睡、社交、工作、休息；
-- 可选择具体居民查看“为什么现在不工作”；
-- 事件从状态触发进入编年史，而非固定周期脚本。
+- 2×2×2 `CellKey` / `BlockKey` 映射，负坐标正确；
+- Work Detail、Job/Reservation 状态机的纯 Java 契约；
+- 持久化 schema version / command revision 基线；
+- UI/命令最小状态回读和拒绝原因。
 
-## Slice 2：真实世界采矿与物流
+## Slice 2：真实采矿与居民物流
 
-- 技能矩阵与劳动优先级；
-- 真实方块级采矿 designation、工具资格、服务端破坏、掉落与居民 hauling；
-- 2×2×2 逻辑格观察八个子方块，但逻辑格不替代世界方块状态；
-- 区块卸载暂停、目标争抢只结算一次、天然石/矿石禁手挖；
-- 箱子库存索引、取货/搬运/存入事务；
-- 一台真实 GTM 蒸汽单方块机器：居民供料、机器实际加工、居民取货。
+- Resident Entity、Designation、规则化 Stockpile 和可解释 Job；
+- 真实方块级采矿、真实掉落、真实携带和真实入箱；
+- loaded-chunk gate、玩家 BreakPolicy、reservation 并发防重和恢复对账；
+- 工程 UI：范围预览、确认/取消、目标状态与“为什么阻塞”。
 
-## Slice 3：空间与房间
+## Slice 3：GTM 工坊 I/O 闭环
 
-- 房间/区域/蓝图/房间价值；
-- 网格语义层与增量更新；
-- 垂直通道、Y 层切片 RTS 视图；
-- 房间与居民需求、心情、事件挂钩。
+- 玩家建立 ProductionCell，第一人称放真实机器/管路，设置保护模式；
+- 记账员任命后开放目标库存/定量订单；
+- 输入/输出 Dock 为真实容器；
+- 居民只服务 Dock；GTM RecipeLogic 真实加工；缺料/缺能/输出满从真实状态显示。
 
-## Slice 4：GTM 真实机器物流扩展
+## Slice 4：居民完整日常与心理系统
 
-- 真实 GTM RecipeType/能力/配方状态发现与工作订单绑定；
-- 蒸汽 + LV–UHV 是允许使用的真实科技内容范围；
-- 流体端点、过滤、库存目标与多方块总线支持；
-- GTM 输出满、缺能、缺流体、结构失效等阻塞反馈；
-- Gearfort 不平行模拟加工，也不复制 GTM 产物。
+- DF 宽需求、长期记忆/人格/压力、家庭关系与技能成长；
+- 酒馆、信仰、带教、艺术、宠物、病理/医疗按依赖切片接入；
+- 所有 need/thought 来自可回溯事件和实际行为；
+- resident/Job/订单/环境原因在 Inspector 中可解释。
 
-## Slice 5：矮人要塞深度
+## Slice 5：农业、动物与跨 actor 劳动
 
-- 伤病、疾病、事故、火灾/泄漏；
-- 压力阈值、争执、友谊、师徒、家庭；
-- 移民、商队、威胁、据点历史、大师作品与传说；
-- 第一人称对话与参与。
+- 农业/食物/动物真实方块与实体；女仆 Farm/Fishing/Shears optional adapter；
+- Gearfort resident 与 TLM task 区域互斥；真实箱子交接；
+- 食物、种子、动物产品的 resource reserve/use policy。
 
-## Slice 6：整合包发布
+## Slice 6：空间、生产园区与 UI
+
+- 自动识别房间+玩家标注用途，交通成本区域、统一权限、警报预设；
+- 当前层直显 MC 实景 + overlay；RTS/Inspector/Chronicle/治理面板；
+- GTM 自动化阶段驱动职业/岗位/法律变化；生产单元与区域级订单；
+- UI review gate：normal/blocked/stale/permission-denied 全状态与截图证据。
+
+## Slice 7：治理、贸易与世界生成
+
+- 记账员、治理职位、请愿/期限订单/法律提案与执行；
+- 访客完整身份、移民容量、broker/真实贸易物品；
+- 自研参数化世界生成、文明/历史/冲突/贸易关系；
+- Chronicle 全系统事件图谱、世界地点、远征任务。
+
+## Slice 8：危机与后期模拟
+
+- 分部位医疗/病理、完整军事/围城/司法阴谋、押送和囚室；
+- Strange Mood 灵感危机、完整家庭/继承、退役/遗迹/重返；
+- 单人全暂停先验证 Forge/GTM/entity tick 范围；多人永不全局暂停；
+- Detail → Settlement → District Summary 只降阶 AI/UI/事件频率，不降阶真实 GTM/库存事实。
+
+## Slice 9：整合包 Alpha / 发布
 
 - 模组清单锁定与来源/许可审计；
 - 配置、存档迁移、性能与兼容性回归；
