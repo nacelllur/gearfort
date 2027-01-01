@@ -27,6 +27,7 @@ Gearfort 是“真实可改造的 Minecraft 世界 + DF 式组织管理 + GTM �
 | [Villager Workers](https://www.curseforge.com/minecraft/mc-mods/workers) / [Townstead](https://www.curseforge.com/minecraft/mc-mods/townstead) | NPC 劳动、需求、排班或区域工作 | 不纳入核心包；作可行性对照 | 复用实体看似省工，但 NPC 状态、库存、工作授权和持久化归对方；难匹配 Gearfort 逻辑格、任务和 GTM 事务。 |
 | [Tom’s Simple Storage](https://www.curseforge.com/minecraft/mc-mods/toms-storage) / [Sophisticated Storage](https://www.curseforge.com/minecraft/mc-mods/sophisticated-storage) | 容器扩容、终端、升级 | 可选容器内容，暂不做全局网络仓库 | 远程终端会掩盖居民搬运。Alpha 优先原版箱子；若加入，先只提供物理容器，不依赖网络自动物流。 |
 | [Pipez](https://www.curseforge.com/minecraft/mc-mods/pipez) | 玩家物品/流体/能量管道 | 可选，待验证 | 可用于玩家自动化；Gearfort 观察真实 capability 端点，不做竞争管网。早期物流平衡优先通过配方/进度而非篡改端点。 |
+| [Touhou Little Maid / 车万女仆](https://github.com/TartaricAcid/TouhouLittleMaid) | 可雇佣式女仆实体和农田、钓鱼、剪毛等专职任务 | 新增为 Alpha 可选劳动力模组；首轮兼容验证候选 | 官方有 Forge 1.20.1 构建，内建 Farm、Fishing、Shears 等 task；复用其成熟 AI，Gearfort 提供登记/区域/产物入库适配。不是普通 Gearfort 居民的替代实体，也不共用相同工作目标。 |
 | 家具/装饰模组 | 床、桌、柜与厨房装饰 | 按视觉与许可逐个筛选 | 家具方块可复用；房间语义、床分配和居民使用仍归 Gearfort。 |
 | JEI、Jade、ModernFix、FerriteCore | 配方查看、方块信息、通用优化 | 保留现有 profile，持续验证 | 辅助内容不拥有核心玩法真相；每次更新仍检查版本/兼容。 |
 
@@ -35,6 +36,18 @@ Gearfort 是“真实可改造的 Minecraft 世界 + DF 式组织管理 + GTM �
 必须通过：精确 MC/Forge 版本；GTCEu 7.5.3 与依赖闭包启动；客户端/服务端 side 清楚；无关键职责重叠；新增世界内容及卸载风险评估；许可/再分发允许；manifest + SHA-256 + 来源 URL + 测试证据入档。未过门只留研究表，不进 lock、不进包。
 
 初始小包建议：现有 GTM/LDLib/JEI/Jade/优化项，加 Tinkers + Mantle、Farmer’s Delight 两条兼容试验。RTS Building、Structurize 分 profile 原型；验证后明确采用“直接依赖 / 文件格式适配 / 只借鉴 UX”之一。
+
+车万女仆与上述轻量工具类不同，是明确的可选玩法系统：即使不选作 Gearfort 的强制依赖，也可以成为整合包的可选劳动力来源。发行 manifest 必须注明 required/optional；仅在选择该 profile 时纳入。先锁 `touhoulittlemaid-1.5.3-forge+mc1.20.1.jar` 对应官方版本、运行依赖、完整许可证条款和 SHA-256，GTCEu 7.5.3 共存测试通过后才写入 lock。
+
+### 车万女仆职责边界
+
+- 车万女仆保留自己的实体、任务模式、好感/主人关系、装备/背包和采集 AI。Gearfort 不把女仆伪装成 Gearfort 居民，也不接管女仆内部物品。
+- 推荐分工：Gearfort 居民承担矿山、建筑、据点 hauling、工坊 Dock 物流；女仆承担有限工作区中的农业、钓鱼、剪羊毛等专职生态工作。玩家可通过职位/区域安排是否引入女仆劳动力。
+- 一个工作区/目标在某时刻只有一个系统拥有 reservation：Gearfort worker 或 Touhou Maid task。两边任务不能重复覆盖/收割同一作物、重复捞同一产物或争抢同一个羊群目标。
+- 女仆收获先进入女仆自身背包/掉落实体，之后通过显式交接区、箱子或经过审核的服务端适配器进入 Gearfort 可用库存。Gearfort 仅在实际 ItemStack 入箱后记账，不复制女仆背包内容。
+- 女仆自己的食物、战斗、跟随/主人命令继续由原模组拥有；Gearfort 不能对其再扣一次需求或发放薪酬。是否纳入要塞总人口统计可另加只读 census 适配，但不改变其 ownership。
+- 首版只启用并验收 farming、fishing、shearing 三类任务及区域边界；暂不接管女仆战斗、建造、机器操作或 Gearfort 的 GTM 供料。
+- 一旦 Forge event/API 无法可靠识别 task 区域或真实入库数量，则先让女仆在限定箱区工作、Gearfort 只读箱库存；不靠猜测活动/观察总量去做增量记账。
 
 ## 3. 2D 美术与素材治理
 

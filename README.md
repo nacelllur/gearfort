@@ -19,6 +19,7 @@ Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是�
 - 使用 Minecraft/GTM 原版地质与矿物；居民/机械在真实世界方块上开采并产生真实掉落。
 - Minecraft 水/岩浆物理保持原样；Gearfort 只观察并判定危险、房间与可达性。
 - GTM 真实机器及 RecipeLogic 负责加工；Gearfort 负责居民、工单和物流，不重复扣料/发产物。
+- 可选加入车万女仆，复用其农业、钓鱼和剪羊毛任务；Gearfort 与女仆模组各自拥有独立实体/任务，只通过真实交接库存互通。
 - 玩家/整合包作者通过 GTM、KubeJS 或数据包写配方；Gearfort 订单引用已注册配方。
 - 不引入 GTOE 内容。
 
@@ -37,6 +38,7 @@ Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是�
 - [路线图](docs/ROADMAP.md)
 - [开发包说明](docs/DEV_PACK.md)
 - [开发手册：模组复用、素材许可、子代理与迭代](docs/DEVELOPMENT_PLAYBOOK.md)
+- [Dwarf Fortress 玩法全景与移植草案](docs/DF_FEATURE_PORTING_DRAFT.md)
 - [模块状态与验收等级](MODULE.md)
 
 ## 许可
