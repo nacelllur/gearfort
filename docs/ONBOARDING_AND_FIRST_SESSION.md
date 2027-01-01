@@ -7,7 +7,7 @@
 开局要让玩家很快知道：
 
 1. **我是谁**：当前是远征队/据点的市长与工程师，可以在第一人称正常玩 Minecraft。
-2. **我能做什么**：RTS 读当前 MC 实景；框选指定工作、分配居民、设置库存/订单。
+2. **我能做什么**：可在第一人称、RTS Building 和 Minecraft 观察者视角观察同一世界；RTS/管理界面框选指定工作、分配居民、设置库存/订单。
 3. **谁执行工作**：居民有职业/许可，会实际走到目标，工作、携带物资；玩家可以查看“为何没做”。
 4. **机器如何加入**：玩家自己放 GTM 机器、接线；GTM 真实处理配方；居民按 Dock 交接。
 5. **发展会发生什么**：从 Steam 人工物流逐步转到 LV+ 管路自动化，并进入更复杂的社会/法律/贸易。
@@ -62,11 +62,12 @@
 - 玩家仍在第一人称世界；只用短提示介绍 Mayor View。
 - 若 Resident Entity 尚未实现，显示真实空状态，不编造人口数字。
 
-### 7–12 分钟：看懂要塞地图
+### 7–12 分钟：认识三种观察/操作模式
 
-- 第一次打开 Mayor View 时只出现少量边框提示：当前层、楼层切换、框选、取消、Inspector。
-- 默认地图直接渲染当前 MC 层实景；overlay 用图标/线型显示工作和选择，不把地形涂成抽象格子图。
-- 教一次“框选任意范围 → 精修单个格/MC 子方块 → 取消/预览”。
+- 第一次使用 RTS Building 时只提示 G 进/出、原模组镜头移动/旋转/缩放；不出现 Gearfort 楼层切换控件。
+- 说明观察者模式是 Minecraft spectator，只用于只读观察；不能让管理命令绕过据点/服务端权限。
+- RTS 世界由 RTS Building 显示真实 MC 场景；Gearfort overlay 用图标/线型标工作和选择，不另造 DF 单层/剖面地图。观察者模式作为额外只读观察角度，使用原版 spectator 行为。
+- 教两种等价入口：“RTS 框选→精修单块”与“第一人称靠近/瞄准→上下文命令”；两者落到相同服务端 Designation/Zone command。
 - 说明 2×2×2 是管理索引，不会把 8 个 MC 方块合成一个方块。
 
 ### 12–17 分钟：认识居民和工作组
@@ -139,7 +140,7 @@
 ## 7. 首次引导的实现顺序
 
 1. **Charter founding vertical slice**：使用位置→预览→确认→SavedData/Chronicle→可回读→撤销边界。
-2. **第一层 Mayor View shell**：显示真实 MC 当前层、选中位置、快捷键和简短说明；先读服务端快照。
+2. **三模式入口/权限**：第一人称、RTS Building、Minecraft 观察者模式语义清楚；RTS Building 模式只加 overlay，不接管相机。
 3. **Resident roster/Inspector**：显示真实 resident entity 与岗位；无实体时为空状态引导，不造假居民。
 4. **Designation flow**：框选、精修、Preview、Confirm/Cancel；只生成服务端 designation。
 5. **Mining + hauling tutorial state machine**：依据实际 job/event 转阶段，支持中断/返回。

@@ -78,14 +78,14 @@ src/main/java/com/gearfort/
 
 ### `CellKey`
 
-用户定案：一个逻辑格 = MC 2×2×2 方块；允许单方块精修。
+用户定案：一个逻辑格 = MC 2×2×2 方块；允许单方块精修。逻辑格只是空间索引/批量选择单元，不代表 DF 的楼层或相机切片。
 
 ```java
 record CellKey(ResourceLocation dimension, int x, int y, int z) {}
 record BlockKey(ResourceLocation dimension, int x, int y, int z) {}
 ```
 
-坐标从 MC block 坐标映射到 cell 时必须使用 `Math.floorDiv(blockCoord, 2)`，负坐标不能用 `/ 2` 截断。子块偏移为 `floorMod(coord, 2)`，每个 cell 内是 8 个独立 offset。**Cell 仅作索引/显示/区域选择单位，绝不能压成单一 BlockState。**
+坐标从 MC block 坐标映射到 cell 时必须使用 `Math.floorDiv(blockCoord, 2)`，负坐标不能用 `/ 2` 截断。子块偏移为 `floorMod(coord, 2)`，每个 cell 内是 8 个独立 offset。**Cell 仅作空间索引/显示/区域选择单位，绝不能压成单一 BlockState；它不要求新增世界楼层视图。**
 
 ### 区块门禁
 
@@ -453,13 +453,13 @@ S2C snapshot 只发送需要显示的 DTO：resident summary、zone bounds、job
 - **不要做**：客户端写 SavedData/直接 setBlock。
 - **验收**：过期 revision、跨维度、无权玩家、超大选区被服务端拒绝并说明。
 
-### CARD-14：RTS 逻辑地图 spike
+### CARD-14：三视角入口与 RTS Building 叠加 UI spike
 
-- **输入**：本文 §4；2×2×2 cell mapping。
+- **输入**：本文 §4、§20、§25；RTS Building Forge 锁定 jar/documentation。
 - **可改文件**：`client/**` 与只读 S2C DTO。
-- **实现**：cell select/box refine/层切换交互原型，服务端返回 authoritative overlay。
-- **不要做**：自行计算矿物权威、绕过权限远程破坏。
-- **验收**：选区落到正确 BlockKey/CellKey；服务端拒绝越权；正常第一人称不被输入 hook 破坏。
+- **实现**：First Person 走 MC 默认；RTS 走 RTS Building 原相机；Observer 走 MC spectator mode；Gearfort 增加模式入口/权限说明、top summary/角落入口和 DF 大窗口，不能自己渲染固定楼层或切片视图。
+- **不要做**：新建相机、替换 G/滚轮/相机输入、做自有楼层剖切、画复制 minimap/楼层控件、把 Range Hiding 当真实删除、让 spectator 绕过服务端权限。
+- **验收**：三模式切换和 return roundtrip；RTS Building G/射线/垂直相机控制不冲突；Observer 暂存/恢复 player game mode 有权限/安全测试；Gearfort window Esc 只关窗口；dedicated server 不加载 client class。
 
 ### CARD-15：DF needs + thought event vertical slice
 
@@ -601,19 +601,24 @@ UI 是系统可玩的前置条件。每个领域切片必须有最小可读 UI/�
 ### 顶层界面结构
 
 1. **World View（第一人称/正常视角）**：观察/操作真实 MC 世界、机器、居民、I/O Dock；轻量 HUD 显示当前选中对象、任务状态、保护模式。
-2. **Mayor View（RTS）**：地图/楼层、区域、居民工作分配、Job/WorkOrder、Stockpile、ProductionCell、Alert/Policy 的总览和批量编辑。
-3. **Inspector（上下文检查器）**：右侧/浮动面板展示选中居民、Job、容器、房间、GTM machine 或法律的详情/原因/操作。
-4. **Chronicle / Reports**：事件时间线、人物/地点/作品关系图、事故/法律/生产审计。
-5. **Governance/Council**：法律提案、影响预览、意见/组织立场、表决、生效与申诉。
+2. **Mayor View（RTS）**：使用整合包的 Forge 1.20.1 `RTS Building: Build From Above` 原生 2.5D 斜俯视/相机视角进行规划和建造。Gearfort 不实现固定单层切片、剖面渲染或另一套自由相机。
+3. **Observer View（Minecraft 观察者模式）**：提供原版 spectator mode 作为可选只读观察视角，用于自由穿行/查看同一 Minecraft 世界；进入前保存玩家原游戏模式，退出/切换时恢复。观察者身份不能绕过 Gearfort 玩家权限、真实破坏/容器/工作命令校验。
+4. **RTS Building 控件所有权**：使用 RTS Building 提供的相机、平移/旋转/缩放、垂直移动、世界射线和 Range Hiding。Gearfort 不注册第二套 RTS camera、不覆盖其 G/鼠标/滚轮/WASD/高度键，也不把自身 UI 伪装成其内部 topbar 工具，除非上游提供并验证公开 extension API。
+5. **Gearfort 角落功能按钮**：在 RTS Building 世界画面之上以小型 HUD 按钮打开居民、工作、区域/Designations、库存、工坊、警报、纪事/治理窗口；关闭后返回 RTS Building 原生 RTS 状态。按钮使用 Gearfort 独立 keybind/明确点击区域；不要假设能把按钮注入 RTS Building 私有工具栏。
+6. **顶部要塞状态条**：Gearfort 在不遮住 RTS Building 自有 topbar/模式按钮的预留区域显示人口/心情/食物/当前阻塞等摘要；具体 anchoring 需按锁定的 RTS Building 1.20.1 jar 截图实测。若没有安全空位，缩成靠下的窄信息条，不盖/移动上游控件。
+7. **DF 式大型管理窗口**：具体项目打开后可占据大部分视口，参考 DF：一级全局页签、二级子页签、左侧劳动/对象分类、右侧高密度居民/任务列表、底部快捷键提示。窗口保留 RTS Building 画面边缘上下文，并将其 minimap/模式控件区域排除在 Gearfort 覆盖之外。Esc/关闭返回 RTS Building 原视角。
+8. **Inspector（上下文检查器）**：选中居民/Job/容器/房间/GTM machine 后才出现；可停靠或折叠，展示详情/原因/可执行操作。
+9. **Chronicle / Reports 与 Governance**：纪事关系图/事件报告、法律提案/影响预览/表决等从 Gearfort 角落按钮打开为 DF 式独立大窗口，不挤进常驻 HUD。
 
-这些是信息架构，不要求所有面板同时铺满屏幕。任何主页面必须能关闭/返回且不丢未提交编辑。
+这些是信息架构，不要求所有面板同时铺满屏幕。RTS 模式视觉层级：MC 世界实景第一、RTS Building 原生镜头/模式控件不被遮挡、顶部概况第二、Gearfort 角落入口第三、被主动打开的 DF 式管理窗口第四。第一人称/Observer 模式只显示相应轻量 HUD，不强制渲染 RTS 窗口。任何功能窗口可关闭/返回且不丢未提交编辑；关闭后原视角/玩家模式/选中上下文恢复。Gearfort 不自行改 RTS 相机，也不以 Observer mode 绕过权限。
 
 ### 核心交互循环
 
 ```text
-观察（地图/世界）
- → 选择实体/范围
- → 右侧 Inspector 显示事实/新鲜度/可执行动作
+选择 First Person / RTS Building / Minecraft Observer 之一观察同一 MC 世界
+ → 点击角落小按钮打开对应 DF 风格功能窗口（或点击顶部指标进入筛选）
+ → 选择列表项目/地图实体/范围
+ → Inspector 显示事实/新鲜度/可执行动作
  → 操作进入 Preview（范围、玩家权限、资源花费、受影响任务）
  → Confirm/Cancel
  → 服务端校验 revision/权限/现实状态
@@ -623,7 +628,12 @@ UI 是系统可玩的前置条件。每个领域切片必须有最小可读 UI/�
 
 ### 关键设计规则
 
-- **地图直显真实场景**：按当前楼层渲染 MC 实景；overlay 叠加选区、工作、禁区、危险、管道/生产单元边界。颜色不作为唯一编码，配形状/图标/文字。
+- **相机单一所有者**：RTS 模式相机/鼠标/键盘/Range Hiding 由 RTS Building 控制；第一人称相机由 Minecraft 控制；Observer 相机由 Minecraft spectator 控制。Gearfort 不实现/切换自有楼层剖切相机。
+- **实景 overlay**：只在宿主可见世界上叠加选区、工作、禁区、危险和生产单元边界；颜色不是唯一编码，使用形状/图标/文字。
+- **RTS 世界优先**：角落只放小按钮，没打开功能不能遮住建筑/居民；顶部短摘要，不放长日志。
+- **DF 式功能窗口**：打开后用列表密度承载居民、Job、库存、订单等内容；排序/过滤/分页直接可见；保留快捷键和键盘焦点；地图仍能看见一部分。
+- **顶部概况可下钻**：人口、食物、警报、停工等指标点击后打开带对应过滤器的窗口，而非跳转到不相关全局页面。
+- **角落导航分组稳定**：据点（居民/区域/房间/库存）、生产（订单/工坊）、安全（警报/军队/事故）、社会（访客/法律/纪事）；Alpha 可逐步启用按钮，但位置与语义稳定。
 - **永远可见“为什么”**：Resident、Job、WorkOrder、ProductionCell 至少显示 state、reason、目标、owner、lastObserved/updated time、下一可行操作。
 - **摘要先行、细节可展开**：先显示“7 个工作中/3 个等料/1 个 stale”，点击进入条目；不得把 83 系统全堆进一个巨型屏。
 - **编辑与执行分离**：选中/绘制只改变本地 preview；会破坏世界、转物品、改变法律/权限的操作必须 server confirm。
@@ -631,7 +641,7 @@ UI 是系统可玩的前置条件。每个领域切片必须有最小可读 UI/�
 - **可撤销边界明确**：Designation、filter、policy、assignment 可 Undo（带 revision）；真实采矿、GTM recipe 成品、贸易交割、医疗结果不可假 Undo，只能建立补偿/新事件。
 - **显示 stale 与冲突**：区块未加载、容器未观察、多人编辑版本冲突明确标记；禁止灰掉后仍让按钮执行旧数据。
 - **不使用只靠悬停的关键操作**：按钮有文本/图标/键盘焦点；中文和英文文本长度伸缩；缩放/窄屏可用。
-- **一键定位**：从公告/订单/居民状态跳到坐标、楼层和 Inspector；返回先保留上个选择/镜头。
+- **一键定位**：从公告/订单/居民状态跳到 dimension/BlockPos 和 Inspector；在 RTS Building 中只调用其验证过的定位/相机 API，若无公开 API 则通过通用坐标提示/玩家视角定位，不反射私有相机字段；返回保留原视角与选择。
 - **危险操作先解释后确认**：禁挖/摧毁/丢弃/处决/废弃/战争/法规批准说明范围、不可逆后果、所需权限。
 - **可访问性**：键鼠均可完成主流程；地图图层图例、色盲友好、UI scale、文本摘要、快捷键提示可配置。
 
@@ -643,8 +653,9 @@ UI 是系统可玩的前置条件。每个领域切片必须有最小可读 UI/�
 2. 关键状态能从服务端回读，显示数量/时间与 stale 状态。
 3. 成功和至少一种拒绝/阻塞路径都能解释原因并提供下一步。
 4. 多人 revision 冲突不会静默覆盖另一个玩家操作。
-5. 1280×720 与高 UI scale、中文长文本下主要按钮/信息不重叠。
+5. 1280×720 与高 UI scale、中文长文本下顶部状态条/角落按钮/功能窗口不重叠；窗口关闭后当前视角可完整操作。
 6. 截图检查可验证层级/视图；交互测试可验证选区、取消、确认与返回行为。
+7. 第一人称/RTS Building/Observer 三种模式切换 roundtrip：RTS G/WASD/中键/右键/滚轮/垂直移动/Range Hiding 均不冲突；Observer 退出恢复原 game mode/位置规则；Gearfort 窗口 Esc 关闭不改变底层相机模式。
 
 ### UI Review Gate（主会话把关）
 
@@ -697,10 +708,10 @@ UI PR/MR 需提供：信息架构图/页面状态表、关键流程截图或录�
 
 ### CARD-21：UI Shell/信息架构 prototype
 
-- **目标**：先打通 World View、Mayor View、Inspector、Chronicle、Governance 五个区域的导航/选中上下文/返回。
+- **目标**：在真实 RTS Building 画面上打通顶部摘要、角落入口、DF 式大型管理窗口、Inspector/返回；有模式入口时明确 First Person / RTS / Observer 差异。
 - **实现**：只读 mock DTO 可先灰盒，但至少接真实 server snapshot 的一个示例。
 - **禁止**：把所有功能塞进一个页面；禁止 client 直接写 world/state。
-- **验收**：1280×720/高 UI scale/中文长文本；键鼠主要流程；选择→Inspector→Preview→Confirm/Cancel→结果/原因；截图与录屏随交付。
+- **验收**：1280×720/高 UI scale/中文长文本；实际 RTS Building 的 G/镜头/射线/Range Hiding 输入矩阵无冲突；选择→Inspector→Preview→Confirm/Cancel→结果/原因；截图与录屏随交付。
 
 ### CARD-22：暂停菜单与暂停原因 UI（依赖 CARD-16）
 
@@ -749,3 +760,58 @@ Charter slice 不得默认 spawn 未经用户定案的开局居民组或发放�
 - **引导推进**：只由真实领域事件推进（fortress created/designation confirmed/job delivered/order unlocked/machine observed），不可由固定延迟或玩家点“下一步”伪完成。
 - **容错**：每个阶段至少有一个 blocked/stale/permission-denied 分支和操作性恢复建议；可 skip/reopen，不改变经济/实体状态。
 - **完成证据**：玩家无需聊天/OP 命令；复现步骤、完整 log、画面状态、服务端 inventory/job 回读与保存重载结果。
+
+## 25. RTS Building Integration Contract
+
+- RTS Building 是 pack 的 RTS 相机/世界交互宿主；Gearfort 是 overlay 管理 UI 与服务端 domain。
+- 基线参考 jar：Forge 1.20.1 `rtsbuilding-forge-1.20.1-1.1.5.jar`（正式准入需按 manifest 锁定版本/hash；升级需复测 controls）。
+- RTS Building 常见基础 controls：`G` 进/出 RTS，WASD 相机移动，中键拖动平移，右键拖动旋转/短点执行 world interaction，滚轮缩放，Space/Shift 垂直升降；键位可 remap，不能 hardcode 成 Gearfort 按键。
+- Range Hiding 由 RTS Building 控制：客户端临时隐藏视线遮挡块并让射线穿透；不删除服务器方块，不等价 Gearfort mining/designation。
+- Gearfort 输入处理只在自有窗口/按钮命中时消费鼠标/键盘；其他输入不得取消/吞掉 RTS Building camera/world interaction。面板打开时限定窗口输入焦点；Esc/关闭将 input focus 交还上游。
+- 若需检测“RTS mode active”，先查该准确版本是否有公开 API；无公开 API 时做单独兼容 spike，禁止反射私有字段/Mixin 猜测作为正式依赖。可先让 Gearfort 自己的 keybind 独立打开 overlay，用户已经在 RTS Building 视角时照常工作。
+- Gearfort overlay 不应把按钮画到 RTS Building 专属 minimap/模式控制区域；首轮用真实锁定版本截图设 safe rectangles，再配置响应式布局。
+- 两个 mod 可能争夺 overlay z-order/render stage：先 prototype Forge GUI overlay render event 和 mouse hit testing，不改 RTS Building 上游代码；出现冲突提供独立 compatibility shim 并锁版本。
+- Regression 必须覆盖：RTS mode on/off、Gearfort window open/closed、Range Hiding on/off、camera movement/zoom/rotation/vertical shift、世界 block interaction、UI scale、玩家 remapped keybind。
+
+## 26. 第一人称近距单元格命令
+
+房间/功能区的精细操作不必每次先打开 RTS 面板。玩家在 Minecraft 第一人称自由移动到目标附近，使用原生 crosshair/interaction hit result 指向前方 BlockKey，Gearfort 提供轻量上下文命令。
+
+### 输入与实体解析
+
+```text
+Minecraft 当前 HitResult.BlockHitResult
+ + hit BlockPos / face / dimension
+ -> server verify loaded chunk + reach distance + ray/world hit validity
+ -> BlockKey
+ -> floorDiv(x,2), floorDiv(y,2), floorDiv(z,2) => CellKey
+ -> action availability from tags / ZonePolicy / Job state / PlayerRole
+```
+
+- 逻辑格是 2×2×2 索引/批量组；默认命令对准玩家实际瞄准的 MC Block，用户可明确切换为“对整 Cell”批量操作。
+- 默认右键方块仍执行 Minecraft 原生交互。Gearfort 近距命令用独立 modifier/keybind 或 context prompt；不能覆盖 RTS Building 的 G/鼠标/世界射线，也不能覆盖箱子/机器/TLM 的原生 use。
+- 选取目标后显示轻量提示/可用命令：采矿指定/取消指定、房间用途、储物区、查看当前 Job、查看容器/工位等。项目按 block/entity/cell 动态变化，不显示死按钮。
+- 房间是跨多个 MC Blocks/Cells 的语义对象。玩家瞄准房间内任一点可打开“标记当前识别空间用途”；先显示服务端 boundary overlay/面积，确认后写入用途，不把单个 BlockKey 当整间房。
+- RTS 框选与第一人称点选都调用同一个 DomainCommand/Service；selection provider 不同，不创建两套 Job/Room/Designation 状态机。
+
+### 安全与输入边界
+
+- C2S 只传 intent + target BlockKey/observed revision；服务端重新算 reach/permission/tag/Zone/BlockState/Job owner。
+- 遮挡、目标不可见、超距、chunk unloaded、目标改变、role denied 均返回结构化 reason；不可依赖客户端自己报“射线命中”作为权限/现实证明。
+- Observer View 为只读，不允许写操作/容器 transfer/任命/Designation；若允许只读 Inspector，也只读服务端 DTO。
+- 不穿透正常 MC 障碍；玩家在 RTS Building 模式需沿用其 Range Hiding 让 RTS ray 穿透。Gearfort 不自行修改射线/camera private state。
+- 未确认的 Preview 在玩家离开距离/目标 revision 改变时失效；轻量逻辑标记可 Undo（revision CAS），方块破坏/物品/RecipeLogic 结果不假 Undo。
+- 近距上下文菜单的具体按键/手势尚待 UI playtest；适配前必须先验证 vanilla、RTS Building、GTM、TLM 的 use/input 冲突矩阵。
+
+### UI 设计
+
+- 默认仅显示准星附近短标签（名称/用途/可用动作数），按独立 modifier/keybind 打开像 DF 风格的紧凑上下文菜单；不常驻遮挡世界。
+- Preview 显示 BlockKey/CellKey、范围、操作数量、权限与受影响 Job；确认由服务端执行后给 Chronicle/toast。
+- 从上下文菜单进入 Inspector 后仍能看来源 endpoint、新鲜度、当前 Job 与阻塞原因；关闭回到 First Person 原相机。
+
+### 验收
+
+- 对天然石/矿石、圆石、箱、门、居民、GTM Machine、I/O Dock 做上下文命令测试；原生右键使用不被 Gearfort 抢走。
+- 房间用途标记显示 service-side boundary；确认后 room id/成员与 UI 状态一致。
+- 模拟遮挡/超距/未加载/多人抢先修改/权限不足，所有写操作由 server 拒绝并显示原因。
+- 第一人称/RTS Building/Observer 切换时 modifier 焦点无串扰；Observer 写入全部拒绝。

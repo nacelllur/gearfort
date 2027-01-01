@@ -63,7 +63,7 @@
 ## Slice 7：空间、生产园区与 UI
 
 - 自动识别房间+玩家标注用途，交通成本区域、统一权限、警报预设；
-- 当前层直显 MC 实景 + overlay；RTS/Inspector/Chronicle/治理面板；
+- 第一人称/RTS Building/MC 观察者模式入口；Gearfort overlay 不重造楼层相机；Inspector/Chronicle/治理面板；
 - GTM 自动化阶段驱动职业/岗位/法律变化；生产单元与区域级订单；
 - UI review gate：normal/blocked/stale/permission-denied 全状态与截图证据。
 

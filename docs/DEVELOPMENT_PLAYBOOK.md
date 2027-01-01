@@ -86,7 +86,7 @@ Minecraft 主体为 3D 方块与实体，2D 素材优先用于 RTS/HUD 图标、
 2. 一名 Gearfort 居民实体可生成、命名、保存和回读。
 3. designation → 已加载区块破坏真实石/矿 → 掉落实体 → 居民拾取 → 原版箱存放；覆盖争抢、玩家同时操作、区块卸载和取消。
 4. 一台真实 GTM 蒸汽单方块机器 + item-only 配方：订单预留 → 取货 → 插入能力 → GTM 加工 → 取出 → 入库。
-5. 2×2×2 逻辑格、RTS 选择与地下剖层相机原型。剖层是早期独立技术验证，但不阻塞先做第一人称矿工闭环。
+5. 三视角入口（First Person / RTS Building / Minecraft Observer）+ 2×2×2 数据选区 + 第一人称近距 block 命令；不制作 DF 楼层切片镜头。Observer 只读；RTS camera 由宿主模组掌控。
 6. 房间/床/进食/排班和 Alpha 完整循环。
 
 ## 5. 子代理使用逻辑

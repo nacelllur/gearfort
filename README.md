@@ -17,6 +17,7 @@ Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是�
 - Minecraft 1.20.1、Forge、Java 17、GregTech CEu Modern 7.5.3。
 - Steam 起始阶段 + GTM LV–UHV 九档；GTM UEV 及以上不开放。
 - 1 个 Gearfort 逻辑格对应 MC 2×2×2；八个子方块仍是独立的真实方块。
+- 不做 DF 式固定楼层切片镜头；使用第一人称、RTS Building 和 Minecraft 观察者模式观察/管理同一世界。
 - 使用 Minecraft/GTM 原版地质与矿物；居民/机械在真实世界方块上开采并产生真实掉落。
 - Minecraft 水/岩浆物理保持原样；Gearfort 只观察并判定危险、房间与可达性。
 - GTM 真实机器及 RecipeLogic 负责加工；Gearfort 负责居民、工单和物流，不重复扣料/发产物。
@@ -32,7 +33,7 @@ Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是�
 
 ```text
 Charter 定址建立据点
- → RTS 观察当前 MC 楼层并指定区域/目标
+ → 选择第一人称/RTS Building/观察者视角，基于真实世界指定区域/目标
  → 配置职业、Work Detail、排班、记账员与政策
  → 居民真实领取 Job、行动、开采/交接物品
  → 真实仓库/Dock 与 GTM 机器运行
@@ -43,7 +44,7 @@ Charter 定址建立据点
 
 GTM 阶段要推动社会组织和法规变化：Steam 以人工搬运为主；LV+ 玩家连接 GTM 管路，居民转向 I/O Dock、维护/采矿；更高阶段发展到园区生产、研究/治理和文明级政策。法律只能影响权限、工作政策、订单、预算和真实服务任务，不能替 GTM 伪造配方/产物。
 
-UI 是每个可玩切片的必需交付：第一人称操作真实世界，RTS 以当前层 MC 实景为底；Inspector 能解释居民/订单/机器为什么阻塞，所有危险/批量操作有 Preview 和服务端 Confirm。UI Review Gate 和详细状态见实现蓝图 §20。
+UI 是每个可玩切片的必需交付：第一人称、RTS Building 与 MC 观察者模式查看同一个世界；不做 DF 式楼层切片镜头。Inspector 能解释居民/订单/机器为什么阻塞，所有危险/批量操作有 Preview 和服务端 Confirm。UI Review Gate 和模式边界见实现蓝图 §20/§25。
 
 ## 开发环境
 
