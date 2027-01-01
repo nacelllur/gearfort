@@ -718,3 +718,34 @@ UI PR/MR 需提供：信息架构图/页面状态表、关键流程截图或录�
 4. **远距/stale/district summary**：显示 last observed、confidence、可展开单体，不冒充实时数量。
 
 玩家操作必须能被发现：主按钮用动词，Preview 显示范围/人员/库存影响；确认后 server 返回 success/refusal DTO。纯数据 API 合并不代表 UI slice 完成。
+
+## 24. 第一个实现切片与新手开局入口
+
+玩家第一个动作与工程实现顺序需要区分：
+
+- **玩家第一个动作**：宪章定址，在想建立据点的位置预览并确认。
+- **工程第一个垂直切片**：Charter founding，`preview → server confirm → FortressId/owner/dimension/origin SavedData → UI readback → cancel/failure rules`。
+- **第一个玩法闭环**：据点建成后，一名真实 Gearfort Resident Entity 执行一个 job，把真实方块/实体产出的物品携带并放入真实容器；成功状态必须跨存档恢复。
+
+Charter slice 不得默认 spawn 未经用户定案的开局居民组或发放初始物资。它只验证创建事实、owner 和位置。玩家首次打开 Mayor View 先看到当前 MC 层实景与少数基本操作，不立即露出全部政策/社会面板。
+
+30 分钟完整引导是 Alpha 玩家体验目标；首个闭环可以停在采矿/居民运输/库存，只有最小 GTM Steam 机台的供能/配方前置经过实机验证后，才要求首次会话完成蒸汽加工。不能用教程奖励物资或模拟 RecipeLogic 跳过真实 bootstrap。
+
+开局关键内容没有被本轮 83 项决定覆盖，包括 Charter 来源/可重制规则、初始居民规模/物资、边界迁移窗口和首发 GTM 配方。这些必须先获得用户决策再写常量；AI 不应擅自补成产品事实。详见 [`ONBOARDING_AND_FIRST_SESSION.md`](ONBOARDING_AND_FIRST_SESSION.md)。
+
+### Charter founding 交付卡（第一实现任务）
+
+- **输入**：`IMPLEMENTATION_BLUEPRINT.md` §1/§6/§12/§20/§24、`ONBOARDING_AND_FIRST_SESSION.md` §2/§3/§7/§8。
+- **允许修改**：Charter item、fortress domain ID、SavedData schema/codec、对应 C2S/S2C DTO、Charter UI/Inspector；新增小型相关 tests。
+- **功能**：未创建据点时打开选址 Preview（只读当前已加载信息）；Confirm 后在 server authority 建立 FortressId/owner/dimension/origin/create Chronicle event；cancel 不改存档；重复创建/跨维度/权限失败返回结构化原因；Reload 后可回读。
+- **明确不做**：自动 spawn 居民/发物品、自动平整/建实体建筑、强加载候选位置周围 chunk、生成世界、开局工单、假人口数字。
+- **UI**：第一人称 Charter context + DF 原生窗口；字段少、状态/未知值明确；Preview/Confirm/Cancel；创建成功后按钮转到据点摘要。
+- **验收**：单人创建/多人无权/重复 charter/取消/stale revision/服务器保存后重进；截图包括 preview/成功/拒绝三态。
+
+### 30 分钟引导交付卡（底层闭环完成后）
+
+- **依赖**：Resident Entity + Designation + Job/Reservation + Transfer saga + 可读取 InventoryEndpoint。
+- **阶段**：Charter → Mayor View 教框选 → Resident roster/Work Details → 真实采矿 → 真实搬运入库 → 记账员任命/订单 → 若启动成本已验证则 GTM Dock/机器；否则显示下一章节目标。
+- **引导推进**：只由真实领域事件推进（fortress created/designation confirmed/job delivered/order unlocked/machine observed），不可由固定延迟或玩家点“下一步”伪完成。
+- **容错**：每个阶段至少有一个 blocked/stale/permission-denied 分支和操作性恢复建议；可 skip/reopen，不改变经济/实体状态。
+- **完成证据**：玩家无需聊天/OP 命令；复现步骤、完整 log、画面状态、服务端 inventory/job 回读与保存重载结果。

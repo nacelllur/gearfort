@@ -19,7 +19,7 @@
 
 ## 成熟度
 - 当前：M2（骨架）；此前有启动进入世界证据，但资产缓存/退出路径尚未闭环，不据此报 M3/M4。
-- 当前主切片：稳定干净开发 profile 后，落地 DF Designation→Work Detail→Job→Stockpile 骨架，完成真实方块采矿/居民物流，再接真实 GTM 蒸汽机器 I/O。
+- 当前主切片：Charter founding 技术竖切片；玩家第一步是宪章定址。其后按 `docs/IMPLEMENTATION_BLUEPRINT.md` CARD-01/02 建立坐标与 Job/Reservation 契约，再做真实方块采矿/居民物流/GTM I/O。
 
 ## 验收层级
 - L0：diff、静态检查、纯 Java 模拟回归、许可证与清单检查。
@@ -38,4 +38,4 @@
 - 代码按 MR/提交回滚；pack 依赖由 lock 还原；世界存档先备份并通过 NBT 版本迁移策略升级，禁止直接改共享实例。
 
 ## 下一提交
-- 按 `docs/IMPLEMENTATION_BLUEPRINT.md` CARD-01/02 建立坐标与 Job/Reservation 纯 Java 契约；后续才做 `real-world-mining` 世界适配切片。
+- 实现 Charter founding：选址 Preview → server Confirm → FortressId/owner/dimension/origin 持久化 → UI 可回读；不生成尚未定案的开局居民或物资。

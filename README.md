@@ -63,6 +63,8 @@ UI 是每个可玩切片的必需交付：第一人称操作真实世界，RTS �
 - [Dwarf Fortress 玩法全景与移植草案](docs/DF_FEATURE_PORTING_DRAFT.md)
 - [实现蓝图：数据契约、模块接口、事务与 AI 任务卡](docs/IMPLEMENTATION_BLUEPRINT.md)
 - [实现决策：83 项逐条定案](docs/IMPLEMENTATION_DECISIONS.md)
+- [开局与新手引导](docs/ONBOARDING_AND_FIRST_SESSION.md)
+- [90 年代像素风 UI 草案](ui/native90s-concepts.html)
 - [模块状态与验收等级](MODULE.md)
 
 ## 许可
