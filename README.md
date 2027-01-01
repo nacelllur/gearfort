@@ -39,6 +39,7 @@ Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是�
 - [开发包说明](docs/DEV_PACK.md)
 - [开发手册：模组复用、素材许可、子代理与迭代](docs/DEVELOPMENT_PLAYBOOK.md)
 - [Dwarf Fortress 玩法全景与移植草案](docs/DF_FEATURE_PORTING_DRAFT.md)
+- [实现蓝图：数据契约、模块接口、事务与 AI 任务卡](docs/IMPLEMENTATION_BLUEPRINT.md)
 - [模块状态与验收等级](MODULE.md)
 
 ## 许可

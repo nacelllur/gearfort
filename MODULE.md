@@ -37,4 +37,4 @@
 - 代码按 MR/提交回滚；pack 依赖由 lock 还原；世界存档先备份并通过 NBT 版本迁移策略升级，禁止直接改共享实例。
 
 ## 下一提交
-- 先审阅并冻结 `docs/DF_FEATURE_PORTING_DRAFT.md` 的 Alpha 边界；之后单独做 `real-world-mining` 垂直切片，不同时开发完整 RTS、居民需求和工坊。
+- 按 `docs/IMPLEMENTATION_BLUEPRINT.md` CARD-01/02 建立坐标与 Job/Reservation 纯 Java 契约；后续才做 `real-world-mining` 世界适配切片。

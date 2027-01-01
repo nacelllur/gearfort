@@ -1,0 +1,512 @@
+# Gearfort 实现蓝图（AI/协作者交接规格）
+
+> 本文是给实现者的工程契约。需求讨论与完整 DF 盘点见 [`DF_FEATURE_PORTING_DRAFT.md`](DF_FEATURE_PORTING_DRAFT.md)；迭代规则见 [`DEVELOPMENT_PLAYBOOK.md`](DEVELOPMENT_PLAYBOOK.md)。
+>
+> **实现状态提醒：** 当前代码是 M2 骨架。本文的数据类型、状态机和路径是实现目标，不代表仓库里已经存在对应类或可玩行为。每个任务开始前必须重新核对源码和当前 `git status`。
+
+## 1. 项目目标与不变量
+
+Gearfort 是 Minecraft 1.20.1 Forge / Java 17 / GTCEu Modern 7.5.3 的据点管理模组与独立整合包。它移植 DF 的劳动组织、个体与因果叙事，同时保留 Minecraft 的真实世界和 GTM 真实机器。
+
+### 强制不变量
+
+1. **Minecraft server 是世界操作唯一权威**。客户端只发送有权限的命令、显示服务端状态。
+2. **真实 `BlockState`、真实 `ItemStack`、真实容器/实体背包、真实 GTM Machine/RecipeLogic 各自是事实来源**。Gearfort 不另造一份可消费物品或加工结果。
+3. **Gearfort 模拟纯数据**。`com.gearfort.sim` 不得引用 Minecraft、Forge、GTM、LDLib、KubeJS 类型。
+4. **物品转移必须通过实际抽取/放入/实体拾取验证数量**。库存索引、订单目标和 reservation 不是物品。
+5. **每个世界目标同时只允许一个有效 reservation**；过期 reservation 可回收，但释放前重新核验现实状态。
+6. **未加载区块不强制加载**。依赖实体或方块的任务暂停；重载后 reconcile。
+7. **玩家建造的机器/管线是玩家设计**。产线保护模式下居民只使用明确登记的 I/O 端点，不拆/放/配置线路，不向机器内部越权塞料。
+8. **MC 水/岩浆物理不被改写**；GTM mB 管网和世界流体不能互相静默重复记账。
+9. 任何功能必须有服务端可回读状态、失败原因、权限判定、存档版本处理和对应验收。
+
+## 2. 系统责任图
+
+```text
+玩家 RTS / 第一人称
+  └─ 发出 command（指定、授权、设目标库存、管理区域）
+       ↓ 服务端权限 + 校验
+Gearfort Service Layer (Minecraft 主线程)
+  ├─ World Observation：方块/区块/FluidState/实体/能力快照
+  ├─ Designation & Zone：工作范围、过滤、访问政策
+  ├─ Job Board：挑选、reservation、优先级、阻塞、恢复
+  ├─ Resident Adapter：真实 Gearfort 居民实体、导航与背包
+  ├─ Inventory Adapter：容器/掉落物/居民背包/GTM 能力
+  ├─ GTM Adapter：真实机器/配方运行状态/实际 I/O 能力
+  ├─ Optional Actor Adapter：车万女仆等第三方 actor，只做只读/交接
+  └─ Event/Chronicle：可追溯发生了什么、谁造成、为何失败
+       ↕ immutable DTO / commands
+com.gearfort.sim (纯 Java)
+  ├─ FortressState / ResidentProfile / WorkPolicy
+  ├─ Designation / ZoneSpec / StockpileRule
+  ├─ JobRecord / Reservation / BlockedReason
+  ├─ WorkOrder / ProductionCell / TransferRecord
+  ├─ Need/Thought/Event summaries
+  └─ deterministic reducers + validation
+```
+
+初期不创建专用模拟线程。世界查询、能力访问、实体导航和方块修改都在服务端主线程。纯 Java reducer 可单测，但输入必须是不可变快照。性能先用预算化 tick dispatcher、队列和事件 dirty index 管理。
+
+## 3. 目标源码布局
+
+新建类前先查现有类职责，避免重复造结构；实现时优先小包、明确接口。
+
+```text
+src/main/java/com/gearfort/
+  entity/                 # GearfortResidentEntity、属性与实体注册
+  command/                # 玩家命令入口，只做解析/权限/调用 service
+  network/                # C2S 命令、S2C 快照；所有 C2S 服务端重新校验
+  data/                   # SavedData、schema version、NBT codec/migration
+  service/
+    fortress/             # 据点创建、状态 facade、server tick dispatcher
+    designation/          # 世界范围扫描/格子观察/采矿指定
+    jobs/                 # job planner/dispatcher/reservation/timeout
+    inventory/            # index/transfer saga/stockpile registry
+    resident/             # actor adapter/navigation/work execution
+    workshop/             # production order/production cell/IO dock
+    gtm/                  # optional mod presence +真实 GTM machine adapter
+    thirdparty/           # optional TLM/其他实体 adapter
+    events/               # world facts -> Chronicle event
+  world/
+    cell/                 # CellKey/MC block coordinate mapping
+    observation/          # block/entity/fluid snapshots; chunk-loaded gate
+  client/                 # RTS screen/camera/render only
+  sim/                    # 纯 Java 数据与规则；不许 MC imports
+```
+
+## 4. 基础坐标和空间模型
+
+### `CellKey`
+
+用户定案：一个逻辑格 = MC 2×2×2 方块；允许单方块精修。
+
+```java
+record CellKey(ResourceLocation dimension, int x, int y, int z) {}
+record BlockKey(ResourceLocation dimension, int x, int y, int z) {}
+```
+
+坐标从 MC block 坐标映射到 cell 时必须使用 `Math.floorDiv(blockCoord, 2)`，负坐标不能用 `/ 2` 截断。子块偏移为 `floorMod(coord, 2)`，每个 cell 内是 8 个独立 offset。**Cell 仅作索引/显示/区域选择单位，绝不能压成单一 BlockState。**
+
+### 区块门禁
+
+所有对 `Level` 的观察前先确认目标 chunk 已加载且处于可 tick 状态。不要用 `getChunk` 等可能触发加载的路径作为“只读检查”。若未加载：job -> `BLOCKED_CHUNK_UNLOADED`，不推进、不销毁 reservation 的逻辑记录（reservation 可设 expiry）；chunk load 后重新核验方块/实体/路径。
+
+## 5. 纯 Java 领域契约
+
+实现者可以调整命名，但不可省略下面的语义。
+
+### 状态对象
+
+```text
+FortressState
+  schemaVersion, fortressId, dimension, origin, revision
+  residents: Map<UUID, ResidentProfile>
+  workPolicies: Map<PolicyId, WorkPolicy>
+  zones: Map<ZoneId, ZoneSpec>
+  designations: Map<DesignationId, Designation>
+  jobs: Map<JobId, JobRecord>
+  workOrders: Map<OrderId, WorkOrder>
+  stockpileRules: Map<ZoneId, StockpileRule>
+  inventoryIndex: Map<InventoryEndpointId, InventorySnapshot>
+  reservations: Map<ResourceKey, Reservation>
+  transfers: Map<TransferId, TransferRecord>
+  productionCells: Map<CellId, ProductionCell>
+  events: bounded event summaries / cursor
+```
+
+`InventorySnapshot` 仅是上次观测/受控写入的索引：endpoint、dimension/pos/side、item key、observed count、reserved count、lastObservedServerTick、revision、confidence。它不得被当作独立可扣除的库存。
+
+### Job 生命周期
+
+```text
+QUEUED
+  -> RESERVED
+  -> TRAVELLING
+  -> WORKING
+  -> CARRYING (如有物品)
+  -> DELIVERING
+  -> COMPLETED
+
+任意未完成态 -> BLOCKED(reason, retryAt?) -> 原状态/QUEUED（重试时重新核验）
+任意未完成态 -> CANCELLED(reason)
+```
+
+记录至少有：job id/type/priority、source order/designation、目标资源 key、owner actor type+UUID、reservation id+expiry、created/updated tick、attempt count、last failure reason、expected outcome、实际 outcome refs、revision。
+
+阻塞原因是 enum/id，不存只有本地化文本：
+
+```text
+CHUNK_UNLOADED, TARGET_CHANGED, TARGET_RESERVED, NO_TOOL, TOOL_TIER_LOW,
+NO_PATH, DANGER, OUTSIDE_WORK_AREA, OUTSIDE_SCHEDULE, NO_SOURCE_STOCK,
+SOURCE_CHANGED, PARTIAL_TRANSFER, DESTINATION_FULL, MACHINE_MISSING,
+MACHINE_UNFORMED, MACHINE_BUSY, RECIPE_MISMATCH, NO_ENERGY, NO_FLUID,
+PIPELINE_BLOCKED, PROTECTED_LINE, PERMISSION_DENIED, ACTOR_UNAVAILABLE,
+UNKNOWN_RECOVERY_REQUIRED
+```
+
+UI 显示本地化文本 + 相关目标/位置/最近一次核验时间。
+
+### Ownership 与 Reservation
+
+- Gearfort job 的 owner 是一个 Gearfort actor UUID。
+- 第三方女仆使用 adapter owner（`actorType=touhou_little_maid` + maid UUID），不是 Gearfort resident。
+- Reservation key 使用规范化世界资源 key：block target、entity UUID、inventory slot/stack predicate、machine endpoint 等。
+- 获取 reservation 在服务端主线程串行执行；先读 revision/现实状态，再 claim；若占用则返回现有 owner/reason。
+- reservation expiry 不能自动等于成功/取消；过期重派前重新读世界和 endpoint。
+
+## 6. 持久化、事件和恢复
+
+### 存档
+
+- `SavedData` 保存 Gearfort 逻辑事实、政策、job 状态、reservation、transfer saga 阶段、最后观察索引和 schema version。
+- 每个 schema version 有明确 migration；未知新版本应安全拒绝/只读告警，不清空存档。
+- Chunk/entity 的真实数据仍由 Minecraft 自己保存；Gearfort SavedData 不复制 BlockState 或 ItemStack 总量。
+- index 是可重建缓存：保存用于离线 UI，但加载时逐 endpoint reconcile；显示 stale 标记，不能把旧数量当实时可用库存。
+
+### Transfer saga（跨真实容器不是数据库原子事务）
+
+不要宣称多容器/实体转移完全原子。使用显式阶段与真实回读来做到不复制、尽量不丢，并可恢复：
+
+```text
+PLANNED -> SOURCE_RESERVED -> SOURCE_EXTRACTED -> CARRIER_OWNS_STACK
+        -> DESTINATION_INSERTED(partialCount) -> COMPLETED
+```
+
+- 每步记录 `transferId`、source/destination、item identity/NBT/count、已观察数量、actor、阶段、revision。
+- `extractItem(..., simulate=true)` 只用于计划；执行后要看实际返回 ItemStack。
+- 目的端插入要保留 `insertItem` 返回的 remainder；仅已插入部分算 delivered，余量留在 carrier 或建立后续 transfer。
+- 若服务器在真实抽取和持久化 saga 更新之间崩溃，恢复必须 reconcile source、carrier、destination；无法证明时转 `UNKNOWN_RECOVERY_REQUIRED` 并冻结自动重试，绝不盲目再生成一份。
+- GTM machine input/output 通过其 capability/RecipeLogic 实际状态核验；加工中物品不能再作为箱库存提供。
+
+### Chronicle event
+
+领域事件只记录事实与引用，不把 UI 文本当事件真相。基础字段：event id/type/server tick/world time/fortress id/actor refs/target refs/cause/observed before+after/related job or transfer/revision. 初期 bounded ring + 关键事件持久化；大历史可后续做分档存档。
+
+## 7. World Mutation / Mining 适配器
+
+### 指定与过滤
+
+- Designation 可用任意 3D box + include/exclude block tags + 单块 refine override；保留来源玩家、revision、active flag。
+- 原版/GTM 方块注册表是资源来源。一个 cell 多种材料就多种显示标签；只要 8 个子块任一是矿就显示含矿，实际任务仍是 BlockKey 级。
+- 玩家 BreakEvent 在服务端按用户规则阻止矿石与天然石 tag；圆石和建筑方块不拦。需要 tag 清单和测试矩阵。
+- block tag 的天然石判别不可仅按 `instanceof StoneBlock` 猜；用数据标签，明确可由 pack/datapack 扩展。
+
+### Miner job 执行
+
+1. planner 只从已加载 chunk 的 designation 目标枚举，分批处理，不全图扫描。
+2. 目标必须是矿石/天然石允许 tag，工具等级满足规则，路径/工作区/排班/危险校验通过。
+3. claim BlockKey reservation；执行前再查 BlockState 与 tool。
+4. 服务端执行真实 break/drop 流程；需要一个最小 spike 选择 Forge 1.20.1 正确的 loot context/破坏 API，确保 Fortune/Silk Touch/模组 loot table 与真实掉落一致且不触发双掉落。
+5. 方块变化成功后读取真实世界结果，再完成 mining job；掉落实体或落点物品是下一条 hauling job 的现实输入。
+6. 失败/区块卸载/目标被玩家改动：不掉物；释放或保留 claim 按 reconciliation 结果处理。
+
+禁止通过“计算 loot 后 destroyBlock 又让原版掉一次”双发。也禁止单纯调用 `setBlock(air)` 后另复制一次 drops，除非被真实 loot 回读测试证明安全。
+
+### 工具
+
+工具耐久不扣是用户定案。先做接口 `MiningToolProfile`：tier、speed multiplier、source item identity、optional durability policy=false。Tinkers adapter 独立 optional module；不能让纯 Java sim import TConstruct。玩家 tool 与居民 tool 语义分开。
+
+## 8. Resident Actor 与调度
+
+### 实体边界
+
+- `GearfortResidentEntity` 是世界中的持久实体；Profile 由 UUID 索引，实体 NBT 只保存必要恢复引用/短期执行态。
+- 每个服务器 tick 不做复杂规划。建议初期 dispatcher：实体移动由 MC tick；危险/目标验证约 5 ticks；job dispatch 每 10–20 ticks；需求每 100 ticks；房间/库存索引由事件 dirty 更新。
+- 一名居民同一时刻一个主 job，可有轻量辅助/被动行为；被需求/警报抢占时记录暂停原因并保留/释放 reservation 策略。
+- 寻路初期使用 MC Navigation，但 job planner 负责目标站位、路径失败冷却和局部重试；不先写全自研寻路。
+
+### Scheduling
+
+`WorkPolicy` 至少包括：allowed labor ids、优先级、允许区域、schedule periods、危险阈值、工具要求、是否可协助、最大 carry count/stack policy。Policy 是数据；客户端 UI command 由服务端验证授权。
+
+### 居民需求
+
+首批 need 只做食物、睡眠、安全、休息/社交其一组最小闭环。每次行为由 event 驱动：need threshold → job request → 实际寻路/摄取/休息 → 观察结果 → thought/event。不能定时扣数字然后无对应行为。
+
+## 9. Stockpile、物品观察与 Hauling
+
+### Endpoint 抽象
+
+```text
+InventoryEndpoint
+  id, type (BLOCK_ENTITY / RESIDENT / ITEM_ENTITY / GTM_MACHINE)
+  dimension, position/entityUuid, capability side/handler key
+  owner policy, filters, lastObservedTick, indexRevision
+```
+
+实际 ItemHandler 可能不暴露可稳定的 slot identity，adapter 需把 handler fingerprint + slot + item predicate 当短期 source token；执行前重新 simulate/extract 核验。
+
+### Stockpile / Zone 规则
+
+- ZoneSpec 定义 2×2×2 cell selection、单块 refine、owner/access、优先级、允许/拒绝 item tags、容量策略、用途（storage/IO input/IO output/work/home/meeting）。
+- MVP 用箱子/兼容 `IItemHandler` 做真实 endpoint；地面 stockpile 的 ItemEntity 也可作为来源，但要处理 entity merge/pickup/despawn。
+- 不周期扫描整个据点；区块加载时局部 scan 一次，之后由受控 transfer、容器变化 hooks、ItemEntity spawn/merge/pickup 和 chunk unload 维护 dirty index。若模组容器无法挂钩，标记 stale 并对小范围/按需读回。
+
+### Haul 流程
+
+```text
+需求端提出 Need(item predicate, count, destination)
+ -> 按 policy/路径/优先级选真实来源
+ -> reservation
+ -> actor 走到 source
+ -> 实际 extract / 拾取
+ -> carrier 持有真实 stack（持久化或实体背包）
+ -> 走到 destination
+ -> 实际 insert / 放置
+ -> 记录实际 delivered count / remainder
+```
+
+MVP 限定箱子→居民→箱子和掉落实体→居民→箱子。不要一开始做分堆、多居民协同、矿车和跨维度网络。
+
+## 10. GTM 真实机器 / 产线单元 / 管道
+
+### `ProductionCell`
+
+```text
+ProductionCell
+  cellId, fortressId, revision
+  controllerRefs: list<BlockKey>       # world positions only, not machine copy
+  recipeSelector: registered GTM recipe id or output target policy
+  inputDockEndpoints, outputDockEndpoints
+  protectionMode: RESIDENT_IO_ONLY | RESIDENT_DIRECT_MACHINE_IO | MANUAL_ONLY
+  autoNetworkPolicy: observe endpoints; never emulate in-pipe inventory
+  input/output filters, target stock rules, priority, active flag
+```
+
+- 用户操作：RTS 指定生产单元/Docks/policies，第一人称实际放机器/连接 GTM item/fluid pipes、装 Covers、配机器。默认 Gearfort 不挖/放/改线。
+- `RESIDENT_IO_ONLY`：居民只能进出 Dock；内部机器和线路由玩家/GTM 控制。
+- `RESIDENT_DIRECT_MACHINE_IO`：仅明确允许的单方块端点可供料/取货；必须检查真实能力的 simulate/execute 差异。
+- Steam 可先用居民到机器或 Dock 的模式；GTM 蒸汽机自动物流能力按真实版本验证，不猜。
+- GTM LV+ Conveyor/Pump/Robot Arm/pipe network 是玩家自动化；Gearfort 读取 Dock/机器真实状态，不能假装搬运过管道中的 stack。
+
+### 订单
+
+```text
+WorkOrder = desired output stock policy + allowed recipe/machine constraints + priority + pause/stop conditions
+```
+
+订单 planner 读实际储物 endpoint、预留量、GTM recipe/机器状态。缺料生成 haul job；保护单元且无可达 Dock 时阻塞。GT recipe 真正执行由 GTM RecipeLogic；Gearfort 只能读状态/故障原因/输入输出变化。recipe 注册由 GTM/KubeJS/datapack，不做 runtime recipe clone。
+
+### I/O Dock
+
+MVP 用真实箱子/可容器 block entity。Dock 有用途和 filter；输入 Dock 可以由居民供料和玩家管线读取，输出 Dock 可由管线写入、居民搬出。一个 Dock endpoint 每个物品 transfer 只由一个 actor/network 负责。UI 必须显示 endpoint owner 模式，避免 Gearfort resident 和 GTM cover 同时搬同一方向。
+
+## 11. 第三方女仆 Actor Adapter（optional）
+
+- 不能要求基础 `gearfort` 在没有车万女仆时加载类；用 `ModList` gate + 独立 optional source/module 或 reflection-safe adapter。
+- 女仆自己的任务、背包、主人、好感、进食、移动由 Touhou Little Maid 控制。Gearfort 不给女仆再发一份采矿/搬运任务。
+- Farm/Fishing/Shears 的工作区必须与 Gearfort job target 做互斥登记；若 TLM API 无法提供可靠 reservation，女仆区域完全独立，Gearfort 不在里面排同类 job。
+- 女仆物资由真实女仆背包 -> 显式真实箱子交接；Gearfort 只观察箱子当前实际数量。禁止根据“女仆应该收了几件”推算库存。
+- 先作为 pack optional profile 集成，不改基础 `pack/manifest.json` 的必装 mods；准入要锁版本/许可/side/依赖/hash 与 GTM compatibility。
+
+## 12. 客户端 RTS / 网络协议
+
+### 命令形状
+
+C2S 只发送意图与标识，不信任客户端的世界状态、数量和权限：
+
+```text
+CreateDesignation(box, filters, expectedFortressRevision)
+SetWorkPolicy(policyId, changes, expectedRevision)
+CreateWorkOrder(productionCellId, outputRule, expectedRevision)
+SetProductionProtection(cellId, mode, expectedRevision)
+CancelJob(jobId, expectedRevision)
+```
+
+服务端检查：玩家身份/据点 access、dimension、目标区块加载、范围上限、实体/端点归属、当前 revision、模组 presence、真实 capability。拒绝时返回结构化 reason + 新 revision。
+
+### UI 快照
+
+S2C snapshot 只发送需要显示的 DTO：resident summary、zone bounds、job status/reason、inventory observed values+stale flag、production cell state。避免每 tick 同步完整 inventory/Level；changed revision 才推送。
+
+## 13. 低层验收矩阵
+
+### L0/L1（纯 Java + 工程）
+
+- 坐标：正/负坐标 cell map roundtrip；八子块枚举不漏不重。
+- Job state：所有允许/拒绝转移；reservation timeout/renew/reconcile。
+- Inventory saga：full insert、partial insert、empty extract、changed source、remainder、未知恢复。
+- 多人命令 revision stale 拒绝；无权限命令不改 state。
+- NBT schema migration、损坏/未知版本的保守恢复。
+
+### L2（隔离 Forge server/client）
+
+- 两居民争同一方块只一份掉落；玩家并发试挖由规则阻止或先完成后居民取消。
+- 未加载区块不加载；加载后目标改变则取消且不掉物。
+- Fortune/Silk Touch/模组矿掉落只调用一次正确 loot path。
+- ItemEntity merge/despawn/pickup 与箱子满/部分插入后物品总量可核对。
+- 居民、chunk、server restart 中断在 transfer 每个阶段后能 reconcile。
+- GTM machine missing/unformed/no power/no recipe/output full 显示正确原因；Gearfort 不发模拟产物。
+- GTM pipeline connected/disconnected/filter mismatch/stock threshold stop；居民只碰 dock。
+- optional TLM absent 时 base profile 正常启动；present 时女仆任务工作、Gearfort 不重复 job，真实交接入库。
+
+### 性能
+
+- 基准人口 7/25/50；每步记录 tick time、每 tick job candidates、block lookups、path attempts、inventory endpoint observations、ItemEntity 数。
+- 禁止每 tick 全据点扫描；job scheduler 必须有每 tick work budget 和 cursor。
+
+## 14. 分派给其他 AI 的工作卡
+
+每张卡由主会话给一个实现者；一个任务只编辑声明的文件集合。实现者遇到 API 事实不确定，先做可复现 spike/引用本地 jar 源码，不可凭印象直接大面积实现。
+
+### CARD-01：CellKey 与 2×2×2 坐标
+
+- **输入**：本文 §4；Minecraft 1.20.1 坐标。
+- **可改文件**：`src/main/java/com/gearfort/world/cell/**`、对应纯 Java tests。
+- **实现**：`CellKey`/`BlockKey` 转换、8 子块枚举、负坐标正确性、范围框迭代 API。
+- **不要做**：扫描 Level、渲染 RTS、保存世界数据。
+- **验收**：所有整数 block 坐标 floor mapping roundtrip；相邻区块和负边界测试通过；sim 无 MC import。
+
+### CARD-02：Job/Reservation 纯 Java reducer
+
+- **输入**：本文 §5；DF feature draft §4A。
+- **可改文件**：`sim/job/**` 或现有 `sim/JobOrder.java` 的小范围演进、纯 Java tests。
+- **实现**：状态转移、blocked reason、reservation ownership/expiry/reconcile token、revision。
+- **不要做**：Forge Entity/Level、物品 Capability、scheduler 世界查找。
+- **验收**：非法状态转移拒绝；同资源只一个 owner；expiry 后只有重新校验才可重新 claim。
+
+### CARD-03：SavedData schema 与事件恢复
+
+- **输入**：本文 §6。
+- **可改文件**：`data/**`，除非先经主会话同意不改 sim 领域 API。
+- **实现**：codec schema version、migration hook、未知版本保守处理、transfer phase 持久化。
+- **不要做**：真实抽取/插入、居民任务 AI。
+- **验收**：roundtrip、旧 schema fixture、坏数据/未知版本不清档；日志可解释。
+
+### CARD-04：Designation + 世界方块观察
+
+- **输入**：本文 §4/§7；已有 mining policy。
+- **可改文件**：`service/designation/**`、`world/observation/**`、对应 server tests。
+- **实现**：tag 过滤、box/refine、loaded-chunk gate、dirty cell observation；只生成候选目标，不直接掉落。
+- **不要做**：开采 loot、库存结算、RTS camera。
+- **验收**：负坐标、8 block 聚合、混合矿物、未加载 chunk 不触发 load、tag 可 datapack 扩展。
+
+### CARD-05：Player BreakPolicy
+
+- **输入**：本文 §7；矿石/天然石禁手挖，cobblestone 可挖。
+- **可改文件**：Forge event subscriber 与数据 tags。
+- **实现**：服务端取消玩家对 policy tags 的 BreakEvent；权限/creative policy 明确。
+- **不要做**：取消所有石方块、影响机器 break path。
+- **验收**：原版矿、deepslate ore、GTM ore、天然石被挡；cobblestone/building block 正常；dedicated server 无 client class 引用。
+
+### CARD-06：Mining loot spike（先验证后实现）
+
+- **输入**：本文 §7；Forge 1.20.1 / GTM 7.5.3 本地依赖。
+- **可改文件**：`tools/` spike 或隔离 test harness；正式实现需单独批准。
+- **实现**：找出服务端正确执行一次方块破坏并应用 loot context/fortune/silk touch/GT drops 的 API 路径。
+- **不要做**：同时 `destroyBlock` 与手工 spawn drops；不要触碰主线代码直到有证据。
+- **交付**：API 依据、最小代码、原版石/煤矿/GTM ore 各一条测试、掉落计数证明。
+
+### CARD-07：InventoryEndpoint + Transfer saga
+
+- **输入**：本文 §6/§9。
+- **可改文件**：`service/inventory/**` 与领域 DTO；勿改 Mining event。
+- **实现**：Handler endpoint wrapper、模拟/执行插入、partial remainder、transfer phase、stale index。
+- **不要做**：虚拟物品库存；跨 endpoint 声称 DB 原子。
+- **验收**：部分插入/来源变化/容器满/重启恢复无复制，不能证明时冻结并告警。
+
+### CARD-08：Resident Entity 与执行框架
+
+- **输入**：本文 §8；Architecture 纯 Java 边界。
+- **可改文件**：`entity/**`、`service/resident/**`、entity registration。
+- **实现**：持久 UUID/Profile ref、job claim/heartbeat、MC Navigation、工作 tick budget；先做可站定/移动/取消的测试行为。
+- **不要做**：完整 need/social/RTS UI、直接扣 Gearfort 虚拟库存。
+- **验收**：重启后实体身份稳定；服务端 authoritative；chunk unload 暂停；dimension/权限校验。
+
+### CARD-09：Hauling MVP
+
+- **输入**：本文 §9；依赖 CARD-07/08。
+- **可改文件**：`service/jobs/hauling/**`。
+- **实现**：箱子↔居民、掉落物→居民→箱子；reservation、导航、真实 stack、blocked reason。
+- **不要做**：管道网络、女仆 inventory、工作订单生产计划。
+- **验收**：来源提取后携带真实物；目标满 partial recovery；并发不丢不复制；chunk unload 可继续。
+
+### CARD-10：GTM machine adapter discovery
+
+- **输入**：本文 §10；GTM 7.5.3 本地 jar/官方 docs。
+- **可改文件**：`service/gtm/**`、compileOnly API adapter。
+- **实现**：optional presence、机器位置/RecipeType/状态/能力快照；不要写供料动作。
+- **不要做**：复制 RecipeLogic、模拟 EU/加工、手动发产物。
+- **验收**：无 GTM 或 machine absent 安全返回；未成型/停机/真实 recipe 状态可读；没有 classloading crash。
+
+### CARD-11：ProductionCell + I/O Dock order planner
+
+- **输入**：本文 §10；依赖 CARD-07/10。
+- **可改文件**：`sim/workshop/**` + `service/workshop/**`。
+- **实现**：受保护产线/端点登记/desired stock rule/停机原因；居民只对 Dock 生成 haul jobs。
+- **不要做**：修改管道、runtime 注册 GT recipe、虚构 output。
+- **验收**：保护模式不给机器内部 job；缺料/机器停机/输出满反馈准确；目标库存达标后停止再供料。
+
+### CARD-12：Optional Touhou Little Maid integration
+
+- **输入**：本文 §11；TLM 1.5.3 Forge 1.20.1 API/license。
+- **可改文件**：独立 optional adapter package/profile/metadata。
+- **实现**：presence gate、maid identity read-only、工作区互斥（若 API 支持）、指定箱交接观察。
+- **不要做**：修改 TLM entity/task、把女仆注册成 Gearfort Resident、搬运其背包物品但无真实交互。
+- **验收**：无 TLM base profile 加载；有 TLM 工作不会有 Gearfort 重复目标；物资仅按实际容器变化入索引。
+
+### CARD-13：网络命令与权限
+
+- **输入**：本文 §12；Gearfort authority model。
+- **可改文件**：`network/**`、service permission facade。
+- **实现**：单条 command 的 C2S/S2C DTO、server validation、revision check、拒绝 reason。
+- **不要做**：客户端写 SavedData/直接 setBlock。
+- **验收**：过期 revision、跨维度、无权玩家、超大选区被服务端拒绝并说明。
+
+### CARD-14：RTS 逻辑地图 spike
+
+- **输入**：本文 §4；2×2×2 cell mapping。
+- **可改文件**：`client/**` 与只读 S2C DTO。
+- **实现**：cell select/box refine/层切换交互原型，服务端返回 authoritative overlay。
+- **不要做**：自行计算矿物权威、绕过权限远程破坏。
+- **验收**：选区落到正确 BlockKey/CellKey；服务端拒绝越权；正常第一人称不被输入 hook 破坏。
+
+### CARD-15：DF needs + thought event vertical slice
+
+- **输入**：本文 §8/§13；已有 Resident Profile。
+- **可改文件**：`sim/needs/**`、`sim/events/**` 与纯 Java tests。
+- **实现**：只选一个 need（睡眠或食物）做阈值→行动意图→结果 event→thought；后续再扩充。
+- **不要做**：一次性实现所有 DF needs/memories/personality。
+- **验收**：相同输入 deterministic；未满足原因可追溯 event；无 Minecraft imports。
+
+## 15. 协作者任务交接格式
+
+复制此模板填写，不要只给“请实现某系统”：
+
+```text
+任务 ID / 标题：
+目标玩家闭环：
+背景和用户定案：链接 IMPLEMENTATION_BLUEPRINT.md 的章节
+前置任务与依赖 SHA：
+允许修改的文件/目录：
+禁止修改：
+服务端权威/现实状态来源：
+输入与输出 DTO：
+状态机/失败原因：
+线程/区块/权限约束：
+验收命令与预期证据：
+回滚方式：
+交付内容：变更文件、关键决策、未解决假设、测试结果、提交 SHA
+```
+
+## 16. AI 实现者开始任务前必须阅读
+
+1. `README.md`：产品目标/当前成熟度。
+2. 本文：实现契约与自己的 CARD。
+3. `docs/ARCHITECTURE.md`：领域层/Forge 边界。
+4. `MODULE.md`：当前主切片/阻塞/验收等级。
+5. 目标类与调用点；运行 `git status -sb`、`git log -3 --oneline`，不能假设此前会话未改文件。
+6. 若接模组 API：查本地 jar/官方对应版本源码和 mods.toml side/依赖，写出证据，不按新版本 API 猜。
+
+## 17. PR/提交完成定义
+
+一个协作者任务完成必须同时提供：
+
+- 清晰的功能边界和未做项；
+- 代码/文档落在允许文件范围；
+- L0/L1 测试日志；需世界行为的任务有 L2 真机回读/录屏或结构化证据；
+- 所有物品/方块/任务权威和恢复边界说明；
+- 未验证 API、性能与兼容性假设单独列出；
+- 不包含二进制 mod jar/玩家存档/密钥/运行环境；
+- 代码格式通过 `git diff --check`；
+- 更新该系统文档与路线图成熟度，不把编译通过说成已可玩。
