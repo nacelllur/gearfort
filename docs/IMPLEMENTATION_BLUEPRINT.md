@@ -815,3 +815,5 @@ Minecraft 当前 HitResult.BlockHitResult
 - 房间用途标记显示 service-side boundary；确认后 room id/成员与 UI 状态一致。
 - 模拟遮挡/超距/未加载/多人抢先修改/权限不足，所有写操作由 server 拒绝并显示原因。
 - 第一人称/RTS Building/Observer 切换时 modifier 焦点无串扰；Observer 写入全部拒绝。
+
+Resident AI 的 Goal/Job/Executor 分层、调度、决策可解释、性能预算与协作者任务卡见 [`RESIDENT_AI_DESIGN.md`](RESIDENT_AI_DESIGN.md)。AI 设计必须遵守本蓝图的 Job/Reservation/Transfer saga/Actor ownership 契约，不得凭空改世界或库存。

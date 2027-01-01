@@ -66,6 +66,7 @@ UI 是每个可玩切片的必需交付：第一人称、RTS Building 与 MC 观
 - [实现决策：83 项逐条定案](docs/IMPLEMENTATION_DECISIONS.md)
 - [开局与新手引导](docs/ONBOARDING_AND_FIRST_SESSION.md)
 - [UI 统一视觉规格与组件库](docs/UI_VISUAL_SPEC.md)
+- [Resident AI 设计](docs/RESIDENT_AI_DESIGN.md)
 - [RTS Building Overlay 组件样机](ui/rtsbuilding-overlay-concept.html)
 - [模块状态与验收等级](MODULE.md)
 

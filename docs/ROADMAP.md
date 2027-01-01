@@ -29,7 +29,7 @@
 ## Slice 2：领域骨架与坐标
 
 - 2×2×2 `CellKey` / `BlockKey` 映射，负坐标正确；
-- Work Detail、Job/Reservation 状态机的纯 Java 契约；
+- Work Detail、Resident AI Goal/Job/Executor/Reservation 状态机的纯 Java 契约；
 - 持久化 schema version / command revision 基线；
 - UI/命令最小状态回读和拒绝原因。
 
@@ -49,7 +49,7 @@
 
 ## Slice 5：居民完整日常与心理系统
 
-- DF 宽需求、长期记忆/人格/压力、家庭关系与技能成长；
+- 依据 `docs/RESIDENT_AI_DESIGN.md` 实现 DF 宽需求、长期记忆/人格/压力、家庭关系与技能成长；
 - 酒馆、信仰、带教、艺术、宠物、病理/医疗按依赖切片接入；
 - 所有 need/thought 来自可回溯事件和实际行为；
 - resident/Job/订单/环境原因在 Inspector 中可解释。
