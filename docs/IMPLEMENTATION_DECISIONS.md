@@ -106,6 +106,20 @@
 
 Alpha 选了“完整循环”，因此应定义为多个垂直切片连续并入，而不是压缩成一轮实现；每个阶段必须能运行并有真实闭环。对高风险系统（Pause/GT tick、世界生成、病理、军事、司法、远征）先做 spike 与权威边界审查，再进入大范围实现。
 
+### 当前预定核心模组联动对象
+
+| 模组 | Gearfort 联动身份 | 权威边界 | 阶段/注意 |
+|---|---|---|---|
+| Tinkers’ Construct + Mantle（匠魂） | 居民/玩家工具材料、采掘等级/速度/成长 | 工具本体和其材质/部件属于 TCon；Gearfort 读工具能力并用于工作资格/耗时，居民采矿不扣耐久是 Gearfort policy；不改玩家工具耐久默认语义 | Steam 起步工具成长；具体 API 与 GTM 7.5.3 共存待隔离验证 |
+| GTCEu Modern 7.5.3（GTM） | 真实材料、矿物、机器、RecipeType/RecipeLogic、EU/蒸汽/FluidStack/管道/Covers | 真实 GTM machine/RecipeLogic 是生产唯一权威；Gearfort 只管理 WorkOrder/居民 I/O/观测，不复制加工、配方产物或管内库存 | Steam + LV–UHV 九档；必须实机验证版本/API |
+| Tom’s Simple Storage（TSS） | 前期物理容器/链接仓储的 StorageProvider | 真实容器保存 ItemStack；TSS network/terminal 的实际可读库存为 provider 快照；Gearfort reservation 不是第二库存。玩家/居民是否能直接从 TSS network 取放要有明确 policy | 早期仓储体验；不把 TSS 自动网络搬运假装为居民 hauling |
+| Applied Energistics 2（AE2） | 后期高阶数字仓储/物流 StorageProvider | AE2 storage/network 与 interface/export/import 实际 transfer 归 AE2；Gearfort 只读取可观察 endpoint/网络 API 和 Job outcome，不虚构“居民搬过网络里物品” | 后期科技解锁/接入；AE2/TSS 同包共存、拆卸迁移和 API 需验证 |
+| Create（机械动力） | 玩家建造的可见动力/传送带/漏斗/流体线路 | shafts/belts/funnels/contraptions 的动能和实体运输归 Create；Gearfort 观察实际 handler/Dock/物品结果，不能另运行传送带结算 | 与 GTM pipes/Covers 并存；玩家选择用何种机器间物流，明确两者不会双搬同一端点 |
+| Touhou Little Maid（车万女仆，可选 actor） | 农业、钓鱼、剪羊毛等专职任务 actor | Maid entity/task/owner/inventory/needs 归 TLM；Gearfort 不把 Maid 注册成 resident、不直接改其背包；通过区域互斥和真实交接容器获得物资 | Optional adapter/profile；若无 reliable task reservation API，必须划独立工作区 |
+| Magic Extension Slot（魔法模组待定） | 预留魔法领域/ResourceAdapter/ResearchAdapter 接口 | 未确定模组前不定义法力/法术/魔法机器具体 schema；每个魔法模组自己拥有真实施法/资源事实，Gearfort 只在 adapter 提供时组织工作/研究/库存 | 不在基础 Gearfort 强依赖中，不把 mana 直接映射成 EU，不假定多魔法模组同一套 API |
+
+六类内容共享 Gearfort UI Shell/权限/Chronicle/WorkOrder，但每个 provider/adapter 必须独立 optional、版本锁定、具有能力声明（capability descriptor）和 L0–L2 兼容证据。任一 mod 缺失时，基础 profile/其它 provider 仍可启动。
+
 ## 核心玩法循环定案
 
 ```text

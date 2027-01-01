@@ -816,4 +816,93 @@ Minecraft 当前 HitResult.BlockHitResult
 - 模拟遮挡/超距/未加载/多人抢先修改/权限不足，所有写操作由 server 拒绝并显示原因。
 - 第一人称/RTS Building/Observer 切换时 modifier 焦点无串扰；Observer 写入全部拒绝。
 
+## 27. 预定核心模组 Adapter 与 StorageProvider
+
+当前要围绕 DF 管理体验联动的外部系统已明确：**Tinkers’ Construct、GTM 7.5.3、Tom’s Simple Storage、AE2、车万女仆、Create；魔法模组待定**。这些是产品目标，不代表版本已锁定或同包兼容已通过。版本/依赖以 `pack/manifest.json` 和后续 pack lock 为准。
+
+### Adapter contract
+
+```text
+ModAdapterDescriptor
+  modId, supportedVersionRange, side, optional/required
+  providedCapabilities: itemEndpoint / fluidEndpoint / recipeInfo / machineState /
+                        toolProfile / actorTask / energyEndpoint / researchDomain
+  ownedTruths: list (what the mod itself remains authoritative for)
+  supportedActions: read / transfer-through-capability / assign-policy / observe-event
+  unsupportedActions: explicit list
+```
+
+每个 integration 都在存在性检测后注册 capabilities。核心 Gearfort 不静态依赖可选模组类；缺少 mod 时 adapter 不加载或返回 `ProviderUnavailable`。未知版本不猜 API。
+
+### Tinkers’ Construct
+
+- Adapter 读工具 tier/speed/material/parts/可采性等适用 API，转换为 Gearfort 的 `MiningToolProfile` 只读 DTO。
+- Resident mining 规则允许 Gearfort policy 不扣耐久；TConstruct tool stack 本身仍是 TConstruct authority。
+- Player tool durability 不由 Gearfort 统一取消；若 pack 有 balance override，另用 TCon 官方 data/config 路径定义并实测。
+- 工具等级不足是 `TOOL_TIER_LOW`；速度影响 Job work estimate，但不修改 MC loot output 或凭空提高产量。
+
+### GTCEu Modern 7.5.3
+
+- `GtmMachineAdapter` 只查询真实 machine controller/reference、RecipeType/recipe id、运行/失败状态、能力和实际 Item/Fluid endpoints。
+- 配方生成由 GTM/KubeJS/datapack 注册；真实 `RecipeLogic` 扣输入/发输出。
+- Gearfort work order 只产生 input/output Dock hauling、endpoint/库存 target 与解释 UI。
+- Item/Fluid Pipes、Conveyor/Pump/Robot Arm/Covers 的运输归 GTM；Gearfort 不能并行对内部机器端点排 resident transport，除用户明确关掉 auto network 且保护模式允许。
+
+### Tom’s Storage / AE2 `StorageProvider`
+
+```text
+interface StorageProvider {
+  ProviderId id();
+  List<EndpointSnapshot> enumerateVisibleEndpoints(AccessContext context, Budget budget);
+  ObservedStock readStock(EndpointRef endpoint, Filter filter);
+  TransferResult requestTransfer(TransferIntent intent); // only if provider guarantees real transfer API
+  CapabilitySet capabilities(); // browse/query, extract/insert, autocrafting, network topology, etc.
+}
+```
+
+- **Base provider**：vanilla/Forge `IItemHandler` 容器。
+- **TSS provider**：TSS network terminal/query/connector 可观察的容器网络。Gearfort 只把它视作可用的网络 storage provider；若让居民提供/取货，必须明确实际提取进入 resident inventory/实际插入 endpoint，不能直接用网络 count 更新 resident carrier。
+- **AE2 provider**：将 AE2 network/storage/interface/export/import endpoints 作为高阶 provider；ME network 自动搬运由 AE2 拥有。Gearfort 区分“网络可用量”“本地容器量”“resident-carried 量”，并注明各自 observedAt。
+- 两 provider 都装时可分别呈现网络；不能把同一容器通过 TSS+AE2 双索引加两次。去重优先用规范 endpoint identity/实际 block position/handler reference；无可靠 identity 时分别显示 provider scope 并避免做全局求和。
+- Provider 只有在 API 能证明实际 transfer 成功/数量时才允许 Gearfort 调用写入。纯查询网络只读，不充当抽象扣/加库存 API。
+- Storage UI Shell 的 tabs/filter/Reserve/来源 stale 统一；provider capabilities 缺失则隐藏/disable 功能并解释原因。
+- Tom→AE2 科技迁移不能自动搬空或重写 ItemStack；由玩家实际建设、连接、配置 AE2，Gearfort 只提供可审计的迁移/接入 preview。
+
+### Create
+
+- Create belts/funnels/chutes/contraptions/kinetic power/fluid pipes 都是玩家真实建设与实际运行内容；Gearfort 识别可用 item/fluid handlers 或 Dock。
+- 玩家可以在 machine-to-machine segment 选择 Create 或 GTM logistics；每个输入/输出边记录 `TransportOwner = GTM_PIPE | CREATE | RESIDENT_DOCK | MANUAL`，同一边不能被两个 owner 同时推送。
+- 没有稳定 API 的 visible belt entities 不先抽象成 provider；可先用 end Dock/chest 观察实际 ItemEntity/Handler 结果。
+- Gearfort 不自建 shafts/kinetic simulation，不强制把机械动力动力折算 EU。
+
+### Touhou Little Maid
+
+- `TlmActorAdapter` 仅在 TLM 存在时注册；读取 UUID/大致工作状态/已知任务区/实际输出 endpoint（只使用公开/可靠 API）。
+- TLM Farm/Fishing/Shears 和 Gearfort resident work area 使用 owner lock：如无可靠 reservation API，则 UI 禁止同区同时启用两套 task。
+- TLM maid 自己的任务物资先进入其自己背包，经过真实容器交接后才进入 Gearfort inventory index。
+- TLM 缺失时 baseline profile 零引用 TLM 类/registry，启动和其它功能正常。
+
+### Magic extension slot
+
+- 魔法模组具体用户未定；只留 capabilities：`MagicEnergyEndpoint`、`SpellWorkstation`、`ResearchDomain`、`RitualLocation`（optional interface）。
+- 不在 base code 创建 `mana` 单位或假想转换比；具体模组 adapter 提供真实 API/单位/消耗结果。
+- 每个 magic adapter 单独决定需不需要客户端、服务端、数据包、library；两个魔法模组可能同时存在，capability key 需 namespace 区分。
+
+### Integration matrix tests
+
+至少独立 profile 测：
+
+| Profile | 必须验证 |
+|---|---|
+| Base Gearfort + GTM | core 加载、GTM machine state read、RecipeLogic 不被 Gearfort duplicated |
+| + TConstruct/Mantle | server/client load、tool profile/tier/speed read、mining loot/silk/fortune 与耐久策略 |
+| + Tom’s Storage | container/network query、真实 transfer capability、权限/端点去重 |
+| + AE2 | ME network stock/read、interface transfer、provider stale/disconnect、端点去重 |
+| + Tom + AE2 | 双 provider 共存、同容器计数不重复、显示各 provider scope |
+| + Create | belt/funnel/pipe 和 GTM pipe 接触、TransportOwner 只有一方、物品守恒 |
+| + TLM | TLM absent/present、农/渔/剪毛 work area mutex、真实箱交接 |
+| Magic candidate (later) | 一旦模组选定，公开 API/side/单位/许可/GTM 共存与全 profile 启动 |
+
+未经该模组组合验证的 UI/adapter 只能标为 prototype；`pack/manifest.json` 不加入未通过版本。
+
 Resident AI 的 Goal/Job/Executor 分层、调度、决策可解释、性能预算与协作者任务卡见 [`RESIDENT_AI_DESIGN.md`](RESIDENT_AI_DESIGN.md)。AI 设计必须遵守本蓝图的 Job/Reservation/Transfer saga/Actor ownership 契约，不得凭空改世界或库存。

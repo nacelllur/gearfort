@@ -175,6 +175,7 @@ Gearfort 采用同一信息层级，但将窗口内容改成自身实体/Job/Sto
 - **AE2 后期**：可将 ME network/ME Interface/Storage Bus 作为高阶 endpoint；AE2 自动转运属于玩家技术，不得由居民再次搬相同 ItemStack。Gearfort 观察 network stock + machine endpoints，并标明“AE2 自动网络/居民物流/真实箱”owner。
 - 升级/切 provider 前显示迁移预览：看到同一真实物品的网络引用去重、可访问性、stale/未加载 endpoint、被 reservation 的 Job；不搬/复制/重写物品。
 - 没有 provider（TSS/AE2 未安装或连接掉线）时，基础 vanilla chest provider 仍可用。
+- Gearfort 计划对接：base vanilla/Forge endpoint → Tom’s Simple Storage（早期 network provider）→ AE2（后期 ME provider）。魔法模组未指定，后续有独立 namespaced resource/workstation adapter；不强塞进 item StorageProvider。
 
 ### 5.8 `ConfirmPreviewDialog`
 
@@ -236,3 +237,17 @@ Gearfort 采用同一信息层级，但将窗口内容改成自身实体/Job/Sto
 - [ ] `preview/confirm/reject/stale/blocked` 状态完整，服务端 revision 正确。
 - [ ] Keyboard/controller focus 与 RTS Building/MC 绑定键冲突测试通过。
 - [ ] UI mock data 和线上真实快照视觉上明确区分，不伪装开发阶段已实现人口/机器状态。
+
+## 12. StorageProvider 协作者交付卡
+
+### CARD-UI-STORAGE-TSS
+
+- **范围**：同一 UI Shell 接入 Tom’s Simple Storage/真实容器的 endpoint 浏览、搜索/过滤、观察数量/更新时间、Gearfort 真实运输 Job 状态。
+- **禁止**：只读 TSS network total 后在 Gearfort index 里当作实际已入库/已拿取；无公开可靠写 API 不触发自动 transfer。
+- **验收**：真实箱物品变化可回读，容器满/连接断开/stale 状态可见，居民 carrier 只按实际 ItemStack 更新，提供截图和服务端对账。
+
+### CARD-UI-STORAGE-AE2
+
+- **范围**：AE2 storage/network/interface 能力以同一 Shell 显示，标出 provider/network 与 endpoint owner。
+- **禁止**：把 AE2 cell 数量复制成 Gearfort 虚拟库存；绕开 ME access/权限；将 Tom→AE2 接管解释成物品已自动迁移。
+- **验收**：provider absent/present/disconnected、同一 endpoint 去重、AE2 自动物流 owner 与居民 hauling 不重叠、真实 transfer count 核对。
