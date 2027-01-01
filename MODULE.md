@@ -1,0 +1,38 @@
+# Gearfort 模块状态
+
+## 目标与边界
+- 独立 Forge 1.20.1 整合包与模组：DF 风格据点管理 + Minecraft 第一人称沙盒 + GTM 真实工业。
+- Gearfort 拥有居民/劳动/工单/房间/区域/优先级/库存索引；真实方块、实体物品、容器和 GTM RecipeLogic 保持各自权威。
+- 不引入 GTOE 内容；不并行维护 MineColonies/DF 居民账本；不抽象离线加工。
+
+## 仓库
+- 仓库：`nacelllur/gtoecore`，模块路径 `modules/gearfort`。
+- 工作树：`D:/opencode gtoecore/pr-worktrees/gearfort`。
+- 分支：`feature/gearfort-import`。
+- 关联本地 MR：`D:/opencode gtoecore/merge-requests/pending/MR-20270101-024315-gearfort-8c47d85c.md`。
+
+## 依赖与版本
+- Minecraft 1.20.1、Forge 47.x、Java 17、GTM 7.5.3、LDLib。
+- 目标内容：Steam + LV–UHV 九档。
+- 可选整合包内容需先通过兼容/许可/side/依赖闭包检查，写入锁文件后才进入标准 profile。
+
+## 成熟度
+- 当前：M2（骨架）；此前有启动进入世界证据，但资产缓存/退出路径尚未闭环，不据此报 M3/M4。
+- 当前主切片：稳定干净开发 profile + 一台真实 GTM 蒸汽机器的居民供料/取货闭环。
+
+## 验收层级
+- L0：diff、静态检查、纯 Java 模拟回归、许可证与清单检查。
+- L1：离线 Gradle build/check、资源与注册数据验证。
+- L2：隔离客户端/专用服务端加载，实体、能力、存档读回和玩法闭环。
+- L3：最终整合包、多人、长时性能、升级/回滚与发布验收（仅集成会话负责正式部署）。
+
+## 当前阻塞
+1. 工程 Forge 开发依赖版本与可运行 smoke runtime 不一致，资产 bootstrap 和完整退出码需修正。
+2. 当前源码仍有早期“模拟机器加工”说明/占位，需要按真实 GTM 机器物流边界收敛。
+3. 2D UI/地图风格尚未形成规范；候选免费素材需逐包许可登记和视觉试拼。
+
+## 回滚
+- 代码按 MR/提交回滚；pack 依赖由 lock 还原；世界存档先备份并通过 NBT 版本迁移策略升级，禁止直接改共享实例。
+
+## 下一提交
+- 落实此开发手册和模块边界；之后单独做 `real-world-mining` 垂直切片，暂不同时开发 RTS、居民需求和完整工坊。

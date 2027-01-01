@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="gearfort"
+version="0.1.0"
+displayName="Gearfort"
+authors="Gearfort Dev"
+description='''Gearfort: Dwarf Fortress depth, a living Minecraft world, and GregTech simulation. Development base.'''
+
+[[dependencies.gearfort]]
+modId="forge"
+mandatory=true
+versionRange="[47.3.0,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.gearfort]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.gearfort]]
+modId="gtceu"
+mandatory=true
+versionRange="[7.5.3,7.6)"
+ordering="AFTER"
+side="BOTH"

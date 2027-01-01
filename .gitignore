@@ -1,0 +1,21 @@
+# Gradle / build output
+.gradle/
+build/
+run/
+libs/
+*.log
+*.tmp
+*.bak
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local runtime mods/config; use manifest and documented sources
+pack/mods/*.jar
+pack/config/
+pack/defaultconfigs/

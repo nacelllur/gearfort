@@ -1,0 +1,50 @@
+{
+  "schema": "gearfort-devpack/1",
+  "name": "Gearfort",
+  "displayName": "齿轮要塞：开发基底",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "forge": "47.3.0",
+  "java": 17,
+  "runtimeSource": "The isolated wrapper uses only the cached vanilla/Forge client runtime; mods are copied exclusively from this Gearfort allowlist.",
+  "runtimeForge": "47.4.18 (host-only libraries; no profile mods/config copied)",
+  "contentPolicy": "GTM real machines own recipe processing; Gearfort owns residents and logistics. Candidate mods remain excluded until compatibility, side, dependency, and license gates pass.",
+  "mods": [
+    {
+      "file": "gtceu-1.20.1-7.5.3.jar",
+      "version": "7.5.3",
+      "role": "GTM core data source (materials, items, recipes, GTValues; Gearfort exposes Steam + LV-UHV)",
+      "sha256": "d6560d8b695828a763389d3f45e0210ef70c1892c7b1633ac458544905df1a0d"
+    },
+    {
+      "file": "ldlib-forge-1.20.1-1.0.50.jar",
+      "version": "1.0.50",
+      "role": "LowDragLib runtime dependency for GTM",
+      "sha256": "559d2a0cf8f77d7d6487b2c1620a8ee09e6bed94268be6df77cba0f7d8ac5112"
+    },
+    {
+      "file": "jei-1.20.1-forge-15.20.0.132.jar",
+      "version": "15.20.0.132",
+      "role": "Recipe viewer",
+      "sha256": "d9f60b5c16e778d7a27a3dddda0b8d3b693cfba6cf1b48ef4be3d8471b83fed9"
+    },
+    {
+      "file": "Jade-1.20.1-Forge-11.13.2.jar",
+      "version": "11.13.2",
+      "role": "Block and machine inspection overlay",
+      "sha256": "31949971a7a8d5a5bc95ad9d400cbedfd2d65ffbfb3cea7c0b2fa3b47431a0a5"
+    },
+    {
+      "file": "modernfix-forge-5.27.91+mc1.20.1.jar",
+      "version": "5.27.91+mc1.20.1",
+      "role": "Startup and memory fixes",
+      "sha256": "b42fe87fd5ffa46f7db56c6cee01b08dea362baf4cc56a70db40d928773b5000"
+    },
+    {
+      "file": "ferritecore-6.0.1-forge.jar",
+      "version": "6.0.1",
+      "role": "Memory reduction",
+      "sha256": "9c2c9396a49e796d88497758caa4637d2bcbb433c318e2dd9cebcffbaf0f6c54"
+    }
+  ]
+}
