@@ -69,6 +69,10 @@ Minecraft 主体为 3D 方块与实体，2D 素材优先用于 RTS/HUD 图标、
 
 UI 视觉构成、布局 safe area、DF 大窗口、≤3 次点击、Tom→AE2 Storage UI Shell 规则以 `docs/UI_VISUAL_SPEC.md` 为准；AI/协作者不各做一套 panel/look。
 
+### 整合包图标
+
+`art/gearfort-icon.png`（128×128）、`gearfort-icon-512.png`（4× 最近邻放大）与 `gearfort-icon.svg` 由 `tools/generate_icon.py` 纯标准库生成（无 Pillow 依赖），像素网格、DF 配色与 GEARFORT 石刻标题都定义在脚本内；改视觉直接改脚本再重跑 `py -3.11 tools/generate_icon.py`，不要手改 PNG。AI 图像生成不可用时，本脚本是图标/像素素材的兜底路径。
+
 ## 4. 垂直切片开发流程
 
 切片按可观察玩家闭环定义，不按类或页面数量。规格写清玩家目标、单一权威、输入输出、状态机、失败形状、存档变化、多人/权限、性能预算、验收与回滚。

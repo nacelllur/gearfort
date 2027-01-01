@@ -1,5 +1,7 @@
 # Gearfort（齿轮要塞）
 
+![Gearfort 整合包图标](art/gearfort-icon.png)
+
 > Dwarf Fortress 式据点管理 · Minecraft 沙盒 · GregTech CEu Modern 真实工业
 
 Gearfort 是一款 Minecraft 1.20.1 Forge 整合包与独立模组，目标是让玩家从第一人称与市长视角共同管理一座由居民劳动、真实 Minecraft 世界和 GTM 机器组成的要塞。
