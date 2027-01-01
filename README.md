@@ -65,7 +65,8 @@ UI 是每个可玩切片的必需交付：第一人称、RTS Building 与 MC 观
 - [实现蓝图：数据契约、模块接口、事务与 AI 任务卡](docs/IMPLEMENTATION_BLUEPRINT.md)
 - [实现决策：83 项逐条定案](docs/IMPLEMENTATION_DECISIONS.md)
 - [开局与新手引导](docs/ONBOARDING_AND_FIRST_SESSION.md)
-- [90 年代像素风 UI 草案](ui/native90s-concepts.html)
+- [UI 统一视觉规格与组件库](docs/UI_VISUAL_SPEC.md)
+- [RTS Building Overlay 组件样机](ui/rtsbuilding-overlay-concept.html)
 - [模块状态与验收等级](MODULE.md)
 
 ## 许可
